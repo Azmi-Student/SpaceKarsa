@@ -1,0 +1,160 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------------------------------------------------------------------------
+// Enums
+// ---------------------------------------------------------------------------
+
+enum WorkspaceRole {
+  creator
+  collaborator
+}
+
+enum CanvasElementType {
+  stroke
+  text
+  sticky
+  connector
+  document
+}
+
+enum TaskStatus {
+  todo
+  in_progress
+  done
+}
+
+enum TaskSourceType {
+  manual
+  voice
+  ocr
+  drop
+}
+
+enum DocumentType {
+  task
+  material
+}
+
+// ---------------------------------------------------------------------------
+// Models (PRD v1.2 Section 4)
+// ---------------------------------------------------------------------------
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  email        String?  @unique
+  passwordHash String?  @map("password_hash")
+  name         String
+  avatarUrl    String?  @map("avatar_url")
+  isGuest      Boolean  @default(false) @map("is_guest")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  ownedWorkspaces Workspace[]       @relation("WorkspaceOwner")
+  memberships     WorkspaceMember[]
+
+  @@map("users")
+}
+
+model Workspace {
+  id         String   @id @default(uuid()) @db.Uuid
+  ownerId    String   @map("owner_id") @db.Uuid
+  title      String
+  shareToken String   @unique @map("share_token")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  owner          User              @relation("WorkspaceOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  members        WorkspaceMember[]
+  canvasElements CanvasElement[]
+  taskCards      TaskCard[]
+  documents      Document[]
+
+  @@index([ownerId])
+  @@map("workspaces")
+}
+
+model WorkspaceMember {
+  workspaceId String        @map("workspace_id") @db.Uuid
+  userId      String        @map("user_id") @db.Uuid
+  accessRole  WorkspaceRole @default(collaborator) @map("access_role")
+  joinedAt    DateTime      @default(now()) @map("joined_at")
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([workspaceId, userId])
+  @@index([userId])
+  @@map("workspace_members")
+}
+
+model CanvasElement {
+  id          String            @id @default(uuid()) @db.Uuid
+  workspaceId String            @map("workspace_id") @db.Uuid
+  type        CanvasElementType
+  posX        Float             @default(0) @map("pos_x")
+  posY        Float             @default(0) @map("pos_y")
+  payload     Json
+  createdAt   DateTime          @default(now()) @map("created_at")
+  updatedAt   DateTime          @updatedAt @map("updated_at")
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+  @@map("canvas_elements")
+}
+
+model TaskCard {
+  id          String         @id @default(uuid()) @db.Uuid
+  workspaceId String         @map("workspace_id") @db.Uuid
+  title       String
+  courseTag   String?        @map("course_tag")
+  subtasks    Json           @default("[]")
+  deadline    DateTime?
+  status      TaskStatus     @default(todo)
+  sourceType  TaskSourceType @default(manual) @map("source_type")
+  posX        Float          @default(0) @map("pos_x")
+  posY        Float          @default(0) @map("pos_y")
+  createdAt   DateTime       @default(now()) @map("created_at")
+  updatedAt   DateTime       @updatedAt @map("updated_at")
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+  @@map("task_cards")
+}
+
+model Document {
+  id          String       @id @default(uuid()) @db.Uuid
+  workspaceId String       @map("workspace_id") @db.Uuid
+  fileName    String       @map("file_name")
+  fileUrl     String       @map("file_url")
+  docType     DocumentType @map("doc_type")
+  pageCount   Int          @default(1) @map("page_count")
+  createdAt   DateTime     @default(now()) @map("created_at")
+
+  workspace Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  chunks    DocumentChunk[]
+
+  @@index([workspaceId])
+  @@map("documents")
+}
+
+model DocumentChunk {
+  id          String   @id @default(uuid()) @db.Uuid
+  documentId  String   @map("document_id") @db.Uuid
+  pageNumber  Int      @map("page_number")
+  contentText String   @map("content_text")
+  embedding   Json?
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@index([documentId])
+  @@map("document_chunks")
+}
