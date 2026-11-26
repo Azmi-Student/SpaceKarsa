@@ -16,7 +16,8 @@ export const strokePayloadSchema = z.object({
   kind: z.literal("stroke"),
   points: z.array(z.number().finite()).min(2),
   color: z.string().min(1).max(32),
-  strokeWidth: z.number().finite().min(1).max(24),
+  strokeWidth: z.number().finite().min(1).max(32),
+  opacity: z.number().finite().min(0.1).max(1).optional(),
 });
 
 export const textPayloadSchema = z.object({
@@ -36,8 +37,12 @@ export const stickyPayloadSchema = z.object({
 
 export const connectorPayloadSchema = z.object({
   kind: z.literal("connector"),
-  fromElementId: z.string().min(1),
-  toElementId: z.string().min(1),
+  fromElementId: z.string().min(1).optional(),
+  toElementId: z.string().min(1).optional(),
+  x1: z.number().finite().optional(),
+  y1: z.number().finite().optional(),
+  x2: z.number().finite().optional(),
+  y2: z.number().finite().optional(),
   label: z.string().max(120).optional(),
   color: z.string().max(32).optional(),
 });

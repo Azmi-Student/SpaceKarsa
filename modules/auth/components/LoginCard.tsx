@@ -15,6 +15,7 @@ interface LoginCardProps {
   callbackUrl?: string;
   googleEnabled: boolean;
   initialMode?: AuthMode;
+  initialError?: string | null;
 }
 
 interface AuthApiResponse {
@@ -37,6 +38,7 @@ export function LoginCard({
   callbackUrl,
   googleEnabled,
   initialMode = "login",
+  initialError = null,
 }: LoginCardProps) {
   const router = useRouter();
   const [mode, setMode] = useState<AuthMode>(initialMode);
@@ -45,9 +47,9 @@ export function LoginCard({
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [activeAction, setActiveAction] = useState<
-    "credentials" | "guest" | null
+    "credentials" | "guest" | "google" | null
   >(null);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(initialError);
 
   const isBusy = activeAction !== null;
   const isRegister = mode === "register";
@@ -124,6 +126,20 @@ export function LoginCard({
       { name: name.trim() || undefined, callbackUrl },
       "guest",
       "Gagal memulai sesi demo. Coba lagi.",
+    );
+  }
+
+  function handleGoogleLogin() {
+    if (!googleEnabled || isBusy) return;
+    setActiveAction("google");
+    setErrorMessage(null);
+    const params = new URLSearchParams();
+    if (callbackUrl && callbackUrl !== "/dashboard") {
+      params.set("callbackUrl", callbackUrl);
+    }
+    const query = params.toString();
+    window.location.assign(
+      query ? `/api/auth/google?${query}` : "/api/auth/google",
     );
   }
 
@@ -269,11 +285,12 @@ export function LoginCard({
               variant="secondary"
               size="lg"
               fullWidth
+              onClick={handleGoogleLogin}
               disabled={!googleEnabled || isBusy}
               title={
                 googleEnabled
-                  ? "Lanjutkan dengan Google"
-                  : "Google OAuth akan diaktifkan pada tahap AUTH-01"
+                  ? "Lanjutkan dengan akun Google"
+                  : "Isi AUTH_GOOGLE_ID & AUTH_GOOGLE_SECRET di .env untuk mengaktifkan"
               }
             >
               <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
@@ -294,10 +311,14 @@ export function LoginCard({
                   d="M12 4.76c1.76 0 3.34.61 4.59 1.79l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.28 6.62l4 3.09C6.23 6.87 8.88 4.76 12 4.76Z"
                 />
               </svg>
-              <span>Lanjutkan dengan Google</span>
+              <span>
+                {activeAction === "google"
+                  ? "Menghubungkan ke Google..."
+                  : "Lanjutkan dengan Google"}
+              </span>
               {!googleEnabled && (
                 <span className="rounded-md bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-500">
-                  Segera
+                  Belum aktif
                 </span>
               )}
             </Button>

@@ -50,3 +50,35 @@ export async function createGuestUser(name: string) {
     select: publicUserSelect,
   });
 }
+
+export async function upsertGoogleUser(data: {
+  email: string;
+  name: string;
+  avatarUrl: string | null;
+}) {
+  const existing = await prisma.user.findUnique({
+    where: { email: data.email },
+    select: publicUserSelect,
+  });
+
+  if (existing) {
+    return prisma.user.update({
+      where: { id: existing.id },
+      data: {
+        isGuest: false,
+        ...(data.avatarUrl ? { avatarUrl: data.avatarUrl } : {}),
+      },
+      select: publicUserSelect,
+    });
+  }
+
+  return prisma.user.create({
+    data: {
+      email: data.email,
+      name: data.name,
+      avatarUrl: data.avatarUrl,
+      isGuest: false,
+    },
+    select: publicUserSelect,
+  });
+}

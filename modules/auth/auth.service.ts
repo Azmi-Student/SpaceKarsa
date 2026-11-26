@@ -15,6 +15,7 @@ import {
   createGuestUser,
   findUserAuthByEmail,
   findUserById,
+  upsertGoogleUser,
 } from "./auth.repository";
 import type {
   GuestLoginInput,
@@ -89,6 +90,20 @@ export async function loginWithEmail(input: LoginInput) {
 export async function loginAsGuest(input: GuestLoginInput) {
   const displayName = input.name ?? generateGuestDisplayName();
   const user = await createGuestUser(displayName);
+  return establishUserSession(user, input.callbackUrl);
+}
+
+export async function loginWithGoogleProfile(input: {
+  email: string;
+  name: string;
+  avatarUrl: string | null;
+  callbackUrl?: string;
+}) {
+  const user = await upsertGoogleUser({
+    email: input.email,
+    name: input.name,
+    avatarUrl: input.avatarUrl,
+  });
   return establishUserSession(user, input.callbackUrl);
 }
 

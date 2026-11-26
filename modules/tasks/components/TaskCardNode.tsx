@@ -45,6 +45,8 @@ const STATUS_META: Record<
   },
 };
 
+const MAX_SUBTASKS = 30;
+
 const SOURCE_LABELS: Record<TaskSourceType, string> = {
   manual: "Manual",
   drop: "Karsa AI · Dokumen",
@@ -92,6 +94,8 @@ export function TaskCardNode({
   onDelete,
 }: TaskCardNodeProps) {
   const [newSubtaskText, setNewSubtaskText] = useState("");
+  const [editingSubtaskId, setEditingSubtaskId] = useState<string | null>(null);
+  const [draftSubtaskText, setDraftSubtaskText] = useState("");
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [isEditingMeta, setIsEditingMeta] = useState(false);
   const [draftTitle, setDraftTitle] = useState(taskCard.title);
@@ -144,12 +148,36 @@ export function TaskCardNode({
     );
     const nextStatus = deriveStatusFromSubtasks(nextSubtasks, taskCard.status);
     onUpdate({ subtasks: nextSubtasks, status: nextStatus });
+    if (editingSubtaskId === subtaskId) {
+      setEditingSubtaskId(null);
+      setDraftSubtaskText("");
+    }
+  }
+
+  function startEditSubtask(subtask: TaskSubtask) {
+    setEditingSubtaskId(subtask.id);
+    setDraftSubtaskText(subtask.text);
+  }
+
+  function commitEditSubtask(subtaskId: string) {
+    const trimmed = draftSubtaskText.trim();
+    setEditingSubtaskId(null);
+    setDraftSubtaskText("");
+    if (!trimmed) return;
+
+    const current = taskCard.subtasks.find((item) => item.id === subtaskId);
+    if (!current || current.text === trimmed) return;
+
+    const nextSubtasks = taskCard.subtasks.map((item) =>
+      item.id === subtaskId ? { ...item, text: trimmed } : item,
+    );
+    onUpdate({ subtasks: nextSubtasks });
   }
 
   function handleAddSubtask(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const trimmed = newSubtaskText.trim();
-    if (!trimmed) return;
+    if (!trimmed || taskCard.subtasks.length >= MAX_SUBTASKS) return;
 
     const nextSubtasks: TaskSubtask[] = [
       ...taskCard.subtasks,
@@ -317,54 +345,124 @@ export function TaskCardNode({
           {taskCard.subtasks.length === 0 ? (
             <li className="text-xs text-zinc-400">Belum ada sub-task.</li>
           ) : (
-            taskCard.subtasks.map((subtask) => (
-              <li
-                key={subtask.id}
-                className="group flex items-start justify-between gap-2 text-xs"
-              >
-                <button
-                  type="button"
-                  disabled={!isInteractive}
-                  onClick={() => handleToggleSubtask(subtask.id)}
-                  className="flex min-w-0 flex-1 cursor-pointer items-start gap-2 text-left disabled:cursor-default"
+            taskCard.subtasks.map((subtask) => {
+              const isEditingThis = editingSubtaskId === subtask.id;
+              return (
+                <li
+                  key={subtask.id}
+                  className="group flex items-start justify-between gap-2 text-xs"
                 >
-                  <span
-                    className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors ${
-                      subtask.done
-                        ? "border-emerald-600 bg-emerald-600 text-white"
-                        : "border-zinc-300 bg-white hover:border-indigo-500"
-                    }`}
-                  >
-                    {subtask.done && <Check className="h-3 w-3" />}
-                  </span>
-                  <span
-                    className={`leading-relaxed break-words ${
-                      subtask.done
-                        ? "text-zinc-400 line-through"
-                        : "text-zinc-700"
-                    }`}
-                  >
-                    {subtask.text}
-                  </span>
-                </button>
+                  {isEditingThis ? (
+                    <form
+                      onSubmit={(event) => {
+                        event.preventDefault();
+                        commitEditSubtask(subtask.id);
+                      }}
+                      className="flex min-w-0 flex-1 items-center gap-1.5"
+                    >
+                      <input
+                        type="text"
+                        autoFocus
+                        maxLength={300}
+                        value={draftSubtaskText}
+                        onChange={(event) =>
+                          setDraftSubtaskText(event.target.value)
+                        }
+                        onBlur={() => commitEditSubtask(subtask.id)}
+                        onKeyDown={(event) => {
+                          if (event.key === "Escape") {
+                            setEditingSubtaskId(null);
+                            setDraftSubtaskText("");
+                          }
+                        }}
+                        aria-label="Edit teks sub-task"
+                        className="h-7 min-w-0 flex-1 rounded-md border border-indigo-500 bg-white px-2 text-xs text-zinc-900 focus:outline-none focus:ring-2 focus:ring-indigo-600/15"
+                      />
+                    </form>
+                  ) : (
+                    <>
+                      <div className="flex min-w-0 flex-1 items-start gap-2">
+                        <button
+                          type="button"
+                          disabled={!isInteractive}
+                          onClick={() => handleToggleSubtask(subtask.id)}
+                          aria-label={
+                            subtask.done
+                              ? "Tandai sub-task belum selesai"
+                              : "Tandai sub-task selesai"
+                          }
+                          className={`mt-0.5 flex h-4 w-4 shrink-0 cursor-pointer items-center justify-center rounded border transition-colors disabled:cursor-default ${
+                            subtask.done
+                              ? "border-emerald-600 bg-emerald-600 text-white"
+                              : "border-zinc-300 bg-white hover:border-indigo-500"
+                          }`}
+                        >
+                          {subtask.done && <Check className="h-3 w-3" />}
+                        </button>
+                        <span
+                          onClick={() => {
+                            if (isInteractive) handleToggleSubtask(subtask.id);
+                          }}
+                          onDoubleClick={(event) => {
+                            if (!isInteractive) return;
+                            event.stopPropagation();
+                            startEditSubtask(subtask);
+                          }}
+                          title={
+                            isInteractive
+                              ? "Klik untuk centang, klik ganda untuk edit"
+                              : undefined
+                          }
+                          className={`min-w-0 flex-1 leading-relaxed break-words ${
+                            isInteractive ? "cursor-pointer" : ""
+                          } ${
+                            subtask.done
+                              ? "text-zinc-400 line-through"
+                              : "text-zinc-700"
+                          }`}
+                        >
+                          {subtask.text}
+                        </span>
+                      </div>
 
-                {isInteractive && (
-                  <button
-                    type="button"
-                    onClick={() => handleRemoveSubtask(subtask.id)}
-                    aria-label="Hapus sub-task"
-                    className="mt-0.5 flex h-4 w-4 shrink-0 cursor-pointer items-center justify-center rounded text-zinc-300 opacity-0 transition-opacity group-hover:opacity-100 hover:text-red-600"
-                  >
-                    <X className="h-3 w-3" />
-                  </button>
-                )}
-              </li>
-            ))
+                      {isInteractive && (
+                        <div
+                          className={`mt-0.5 flex shrink-0 items-center gap-0.5 transition-opacity ${
+                            isSelected
+                              ? "opacity-70 hover:opacity-100"
+                              : "opacity-0 group-hover:opacity-100"
+                          }`}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => startEditSubtask(subtask)}
+                            aria-label="Edit sub-task"
+                            title="Edit sub-task"
+                            className="flex h-4 w-4 cursor-pointer items-center justify-center rounded text-zinc-400 hover:text-indigo-600"
+                          >
+                            <Pencil className="h-2.5 w-2.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveSubtask(subtask.id)}
+                            aria-label="Hapus sub-task"
+                            title="Hapus sub-task"
+                            className="flex h-4 w-4 cursor-pointer items-center justify-center rounded text-zinc-400 hover:text-red-600"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </div>
+                      )}
+                    </>
+                  )}
+                </li>
+              );
+            })
           )}
         </ul>
 
         {/* Inline Add Subtask when selected */}
-        {isSelected && isInteractive && (
+        {isSelected && isInteractive && taskCard.subtasks.length < MAX_SUBTASKS && (
           <form
             onSubmit={handleAddSubtask}
             onPointerDown={(event) => event.stopPropagation()}
@@ -380,8 +478,9 @@ export function TaskCardNode({
             />
             <button
               type="submit"
+              disabled={!newSubtaskText.trim()}
               aria-label="Tambah sub-task"
-              className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-zinc-900 text-white transition-colors hover:bg-zinc-800"
+              className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-zinc-900 text-white transition-colors hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-40"
             >
               <Plus className="h-3.5 w-3.5" />
             </button>

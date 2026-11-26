@@ -3,7 +3,9 @@
 import {
   Eraser,
   Hand,
+  Highlighter,
   MousePointer2,
+  MoveUpRight,
   PenTool,
   Redo2,
   StickyNote,
@@ -13,6 +15,7 @@ import {
   Wand2,
 } from "lucide-react";
 import {
+  HIGHLIGHTER_COLORS,
   INK_COLORS,
   STICKY_STYLE_MAP,
   STROKE_WIDTHS,
@@ -26,6 +29,8 @@ interface CanvasToolbarProps {
   onSelectTool: (tool: CanvasTool) => void;
   inkColor: string;
   onChangeInkColor: (color: string) => void;
+  highlighterColor: string;
+  onChangeHighlighterColor: (color: string) => void;
   strokeWidth: number;
   onChangeStrokeWidth: (width: number) => void;
   stickyColor: StickyColor;
@@ -46,9 +51,11 @@ const PRIMARY_TOOLS: Array<{
   shortcut: string;
   icon: typeof MousePointer2;
 }> = [
-  { id: "select", label: "Pilih & Geser Objek", shortcut: "V", icon: MousePointer2 },
+  { id: "select", label: "Pilih & Blok Objek", shortcut: "V", icon: MousePointer2 },
   { id: "pan", label: "Geser Kanvas", shortcut: "H", icon: Hand },
   { id: "draw", label: "Coret Bebas", shortcut: "P", icon: PenTool },
+  { id: "highlighter", label: "Stabilo", shortcut: "M", icon: Highlighter },
+  { id: "connector", label: "Panah Penghubung", shortcut: "C", icon: MoveUpRight },
   { id: "eraser", label: "Hapus Coretan / Objek", shortcut: "E", icon: Eraser },
   { id: "text", label: "Tambah Teks", shortcut: "T", icon: Type },
   { id: "sticky", label: "Tambah Sticky Note", shortcut: "S", icon: StickyNote },
@@ -59,6 +66,8 @@ export function CanvasToolbar({
   onSelectTool,
   inkColor,
   onChangeInkColor,
+  highlighterColor,
+  onChangeHighlighterColor,
   strokeWidth,
   onChangeStrokeWidth,
   stickyColor,
@@ -73,7 +82,11 @@ export function CanvasToolbar({
   onKarsaAiClick,
 }: CanvasToolbarProps) {
   const showOptionsBar =
-    activeTool === "draw" || activeTool === "text" || activeTool === "sticky";
+    activeTool === "draw" ||
+    activeTool === "highlighter" ||
+    activeTool === "connector" ||
+    activeTool === "text" ||
+    activeTool === "sticky";
 
   return (
     <>
@@ -210,6 +223,48 @@ export function CanvasToolbar({
                 ))}
               </div>
             </>
+          )}
+
+          {activeTool === "highlighter" && (
+            <div className="flex items-center gap-1.5">
+              <span className="pr-1 text-xs text-zinc-500">Stabilo</span>
+              {HIGHLIGHTER_COLORS.map((color) => (
+                <button
+                  key={color.id}
+                  type="button"
+                  onClick={() => onChangeHighlighterColor(color.hex)}
+                  title={color.label}
+                  aria-label={`Warna stabilo ${color.label}`}
+                  className={`h-5 w-5 cursor-pointer rounded-full border border-black/10 transition-transform ${
+                    highlighterColor === color.hex
+                      ? "scale-110 ring-2 ring-indigo-600 ring-offset-2"
+                      : "hover:scale-105"
+                  }`}
+                  style={{ backgroundColor: color.hex }}
+                />
+              ))}
+            </div>
+          )}
+
+          {activeTool === "connector" && (
+            <div className="flex items-center gap-1.5">
+              <span className="pr-1 text-xs text-zinc-500">Warna panah</span>
+              {INK_COLORS.map((color) => (
+                <button
+                  key={color.id}
+                  type="button"
+                  onClick={() => onChangeInkColor(color.hex)}
+                  title={color.label}
+                  aria-label={`Warna panah ${color.label}`}
+                  className={`h-5 w-5 cursor-pointer rounded-full transition-transform ${
+                    inkColor === color.hex
+                      ? "scale-110 ring-2 ring-indigo-600 ring-offset-2"
+                      : "hover:scale-105"
+                  }`}
+                  style={{ backgroundColor: color.hex }}
+                />
+              ))}
+            </div>
           )}
 
           {activeTool === "text" && (

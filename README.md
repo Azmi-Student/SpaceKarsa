@@ -1,36 +1,143 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# SpaceKarsa — Infinite AI Study Canvas
 
-## Getting Started
+> **Platform Kanvas Belajar Kolaboratif Berbasis AI untuk Mahasiswa**  
+> STACK 2026 GDGoC ITB — Case 1: *Smarter Campus and Learning*
 
-First, run the development server:
+**Tim:** polindra goes to itb  
+**Anggota:** Muhamad Azmi Agil (Leader), Bintang Julian Hidayat, Romi Setiawan
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+---
+
+## Ringkasan Produk
+
+**SpaceKarsa** menyatukan kebebasan papan tulis digital (*infinite study canvas*) dengan manajemen tugas terstruktur (*Actionable Task Card*) dan indeksasi dokumen kuliah dalam satu ruang kerja. Mahasiswa dapat meletakkan materi PDF/teks, menggambar coretan bebas, menulis catatan, lalu menghasilkan kartu tugas beserta checklist sub-task secara otomatis menggunakan Karsa AI.
+
+Dokumen spesifikasi lengkap tersedia di [`PRD.md`](./PRD.md) (MVP v1.2).
+
+---
+
+## Status Fitur
+
+### Selesai — Semifinal Early Prototype (30 Nov 2026)
+
+| Kode | Fitur | Status | Ringkasan Implementasi |
+| :--- | :--- | :--- | :--- |
+| **AUTH-01** | Google OAuth 2.0 | Selesai | Login 1-klik akun Google (OAuth 2.0 Authorization Code + PKCE + CSRF state) yang otomatis menarik nama, email, dan foto profil Google. |
+| **AUTH-02** | Guest / Demo Mode | Selesai | Masuk instan 1-klik dari landing page untuk demo tanpa hambatan, plus autentikasi Email & Password. |
+| **AUTH-03** | Session & Link Redirect | Selesai | Sesi HTTP-only cookie bertanda tangan HMAC-SHA256 + redirect otomatis ke kanvas tujuan setelah login lewat Share Link (`/join/[token]`). |
+| **CORE-01** | Workspace Dashboard | Selesai | Buat kanvas baru (termasuk starter template), lihat daftar kanvas pribadi/bersama, rename, hapus, dan salin Share Link kolaborasi. |
+| **CORE-02** | Responsive Infinite Canvas | Selesai | Kanvas tak terbatas dengan pan & zoom mulus (mouse/trackpad/tombol + Fit-to-Content), freehand drawing, sticky note, teks, undo/redo, rename judul inline, dan auto-save ke PostgreSQL. |
+| **CORE-03** | Smart Document Drop | Selesai | Upload / drag-and-drop PDF, `.txt`, dan `.md` (mode *Materi Kuliah* & *Soal/Instruksi Tugas*) dengan ekstraksi teks per halaman ke `document_chunks` serta preview file. |
+| **CORE-05** | Actionable Task Card | Selesai | Generasi kartu tugas terstruktur (judul, tag mata kuliah, checklist sub-task interaktif, estimasi deadline) dari teks bebas maupun dokumen PDF menggunakan Gemini Interactions API (`gemini-3.5-flash-lite`) + mode manual & edit inline. |
+
+### Direncanakan — Final Build Session (7–16 Des 2026)
+
+| Kode | Fitur | Status | Rencana Implementasi |
+| :--- | :--- | :--- | :--- |
+| **CORE-04** | Karsa AI Smart Input | Tahap Final | Voice Command (Web Speech API STT) & Camera Scan (Tesseract.js OCR) untuk menangkap suara dan foto catatan fisik ke teks mentah. |
+| **CORE-06** | Auto-Resource Placement | Tahap Final | Gemini Text Embeddings disimpan pada `document_chunks.embedding` (`JSONB`) + perhitungan Cosine Similarity di server untuk menempelkan kartu referensi + auto-connector otomatis. |
+| **CORE-07** | Real-Time Collaboration | Tahap Final | Live cursor berlabel nama dan sinkronisasi teks serta coretan dasar via Socket.io pada Docker VPS. |
+
+---
+
+## Tech Stack & Arsitektur
+
+- **Framework:** Next.js 16 (App Router), React 19, TypeScript 5, Tailwind CSS 4
+- **Database & ORM:** PostgreSQL standar + Prisma ORM 7 (`@prisma/adapter-pg`, `pg`)
+- **AI Engine:** Google Gemini Interactions API (`gemini-3.5-flash-lite`, Structured JSON Output)
+- **Document Parsing:** `unpdf` (ekstraksi teks PDF per halaman) + parser teks/markdown
+- **Validasi & Ikon:** Zod 4, Lucide React
+
+### Struktur Direktori
+
+```text
+app/            # Next.js App Router (halaman, layout, API route handler tipis)
+modules/        # Modul domain (auth, workspaces, canvas, documents, tasks)
+  <domain>/
+    *.schema.ts       # Skema Zod & tipe DTO
+    *.repository.ts   # Query Prisma ORM
+    *.service.ts      # Logika bisnis & otorisasi
+    components/       # Komponen UI khusus domain
+    hooks/            # Client hooks khusus domain
+components/     # Komponen UI reusable & landing page
+lib/            # Utilitas inti (prisma, env, auth-session, storage, document-parser, ai/gemini)
+prisma/         # Skema database (schema.prisma) & riwayat migrasi SQL
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+---
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Cara Menjalankan Secara Lokal
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+### Prasyarat
 
-## Learn More
+- **Node.js** v20 atau lebih baru
+- **PostgreSQL** v16 atau lebih baru
+- **Gemini API Key** (untuk fitur generate Task Card Karsa AI)
 
-To learn more about Next.js, take a look at the following resources:
+### Langkah Instalasi
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+1. **Install dependensi**
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+   ```bash
+   npm install
+   ```
 
-## Deploy on Vercel
+2. **Konfigurasi environment**
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+   Salin `.env.example` menjadi `.env`:
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+   ```bash
+   cp .env.example .env
+   ```
+
+   Isi variabel penting di `.env`:
+
+   ```env
+   DATABASE_URL="postgresql://postgres:password@localhost:5432/karsaspace"
+   AUTH_SECRET="ganti-dengan-string-acak-minimal-32-karakter"
+   GEMINI_API_KEY="api-key-gemini-anda"
+   GEMINI_MODEL="gemini-3.5-flash-lite"
+   UPLOAD_DIR="storage/uploads"
+   ```
+
+3. **Jalankan migrasi database & generate Prisma Client**
+
+   ```bash
+   npm run db:migrate
+   npm run db:generate
+   ```
+
+4. **Jalankan development server**
+
+   ```bash
+   npm run dev
+   ```
+
+   Buka [http://localhost:3000](http://localhost:3000) di browser. Klik **Coba Demo** untuk langsung mencoba alur SpaceKarsa tanpa registrasi.
+
+---
+
+## Perintah Berguna
+
+| Perintah | Keterangan |
+| :--- | :--- |
+| `npm run dev` | Menjalankan server pengembangan lokal (`http://localhost:3000`) |
+| `npm run build` | Build produksi Next.js |
+| `npm run start` | Menjalankan hasil build produksi |
+| `npm run lint` | Menjalankan pemeriksaan ESLint |
+| `npm run db:migrate` | Menjalankan migrasi Prisma pada database lokal |
+| `npm run db:deploy` | Menerapkan migrasi Prisma untuk lingkungan produksi / Docker VPS |
+| `npm run db:generate` | Menghasilkan ulang Prisma Client (`generated/prisma`) |
+| `npm run db:studio` | Membuka Prisma Studio untuk inspeksi data secara visual |
+
+Panduan lengkap perintah Prisma & catatan deployment Docker VPS tersedia di [`PRISMA_COMMANDS.md`](./PRISMA_COMMANDS.md).
+
+---
+
+## Transparansi Pihak Ketiga & Penggunaan AI (STACK 2026)
+
+Sesuai ketentuan keterbukaan kompetisi STACK 2026 GDGoC ITB:
+
+1. **Library Open-Source:** Next.js, React, Tailwind CSS, Prisma ORM, `pg`, `zod`, `unpdf`, dan `lucide-react` digunakan sebagaimana tercantum pada [`package.json`](./package.json).
+2. **Layanan AI dalam Aplikasi:** SpaceKarsa menggunakan Google Gemini API (`v1beta/interactions`) untuk mengubah input teks maupun teks hasil ekstraksi dokumen menjadi *Actionable Task Card* terstruktur dalam format JSON.
+3. **Peran AI Coding Assistant:** Selama pengembangan prototipe, tim memanfaatkan AI coding assistant untuk membantu scaffolding arsitektur kode, penulisan skema validasi, refactoring komponen UI, dan debugging. Seluruh keputusan arsitektur, pengujian fungsional, dan integrasi sistem direview dan diverifikasi oleh tim.

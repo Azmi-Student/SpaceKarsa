@@ -1,7 +1,7 @@
 "use client";
 
 import { GripHorizontal, Trash2 } from "lucide-react";
-import type { PointerEvent } from "react";
+import { useRef, type PointerEvent } from "react";
 import { STICKY_STYLE_MAP } from "../canvas.constants";
 import {
   STICKY_COLORS,
@@ -13,6 +13,7 @@ import {
 interface StickyNoteNodeProps {
   element: CanvasElementItem;
   payload: StickyPayload;
+  zoom: number;
   isSelected: boolean;
   isInteractive: boolean;
   isEraser: boolean;
@@ -26,6 +27,7 @@ interface StickyNoteNodeProps {
 export function StickyNoteNode({
   element,
   payload,
+  zoom,
   isSelected,
   isInteractive,
   isEraser,
@@ -36,6 +38,45 @@ export function StickyNoteNode({
   onDelete,
 }: StickyNoteNodeProps) {
   const style = STICKY_STYLE_MAP[payload.color];
+  const resizeStateRef = useRef<{
+    startClientX: number;
+    startClientY: number;
+    originWidth: number;
+    originHeight: number;
+  } | null>(null);
+
+  function handleResizePointerDown(event: PointerEvent<HTMLButtonElement>) {
+    if (!isInteractive || isEraser) return;
+    event.stopPropagation();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    resizeStateRef.current = {
+      startClientX: event.clientX,
+      startClientY: event.clientY,
+      originWidth: payload.width,
+      originHeight: payload.height,
+    };
+  }
+
+  function handleResizePointerMove(event: PointerEvent<HTMLButtonElement>) {
+    const state = resizeStateRef.current;
+    if (!state) return;
+    event.stopPropagation();
+    const nextWidth = Math.round(
+      Math.min(520, Math.max(160, state.originWidth + (event.clientX - state.startClientX) / zoom)),
+    );
+    const nextHeight = Math.round(
+      Math.min(520, Math.max(130, state.originHeight + (event.clientY - state.startClientY) / zoom)),
+    );
+    if (nextWidth !== payload.width || nextHeight !== payload.height) {
+      onChangePayload({ ...payload, width: nextWidth, height: nextHeight });
+    }
+  }
+
+  function handleResizePointerUp(event: PointerEvent<HTMLButtonElement>) {
+    if (!resizeStateRef.current) return;
+    event.stopPropagation();
+    resizeStateRef.current = null;
+  }
 
   return (
     <div
@@ -121,6 +162,23 @@ export function StickyNoteNode({
           !isInteractive || isEraser ? "pointer-events-none select-none" : ""
         }`}
       />
+
+      {/* Bottom-Right Resize Handle */}
+      {isSelected && isInteractive && !isEraser && (
+        <button
+          type="button"
+          tabIndex={-1}
+          aria-label="Ubah ukuran sticky note"
+          title="Seret untuk ubah ukuran"
+          onPointerDown={handleResizePointerDown}
+          onPointerMove={handleResizePointerMove}
+          onPointerUp={handleResizePointerUp}
+          onPointerCancel={handleResizePointerUp}
+          className="absolute right-1 bottom-1 flex h-4 w-4 cursor-nwse-resize touch-none items-end justify-end rounded-br-lg p-0.5 text-black/30 hover:text-indigo-600"
+        >
+          <span className="block h-2 w-2 border-r-2 border-b-2 border-current" />
+        </button>
+      )}
     </div>
   );
 }

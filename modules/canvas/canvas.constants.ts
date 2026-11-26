@@ -4,6 +4,8 @@ export type CanvasTool =
   | "select"
   | "pan"
   | "draw"
+  | "highlighter"
+  | "connector"
   | "eraser"
   | "text"
   | "sticky";
@@ -14,6 +16,17 @@ export const ZOOM_STEP = 0.2;
 
 export const DEFAULT_STICKY_WIDTH = 224;
 export const DEFAULT_STICKY_HEIGHT = 184;
+
+export const HIGHLIGHTER_WIDTH = 18;
+export const HIGHLIGHTER_OPACITY = 0.36;
+
+export const HIGHLIGHTER_COLORS = [
+  { id: "yellow", label: "Kuning", hex: "#fde047" },
+  { id: "green", label: "Hijau", hex: "#86efac" },
+  { id: "sky", label: "Biru", hex: "#7dd3fc" },
+  { id: "pink", label: "Merah Muda", hex: "#f9a8d4" },
+  { id: "indigo", label: "Indigo", hex: "#a5b4fc" },
+] as const;
 
 export const INK_COLORS = [
   { id: "zinc", label: "Hitam", hex: "#18181b" },
