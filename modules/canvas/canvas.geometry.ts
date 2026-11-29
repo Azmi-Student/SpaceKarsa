@@ -23,6 +23,20 @@ export interface WorldBounds {
   maxY: number;
 }
 
+export interface TaskCardBoundInput {
+  id: string;
+  posX: number;
+  posY: number;
+  subtasksCount: number;
+}
+
+export interface ConnectorEndpoints {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+}
+
 export function clampZoom(zoom: number): number {
   return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom));
 }
@@ -36,7 +50,25 @@ export function rectsIntersect(a: WorldBounds, b: WorldBounds): boolean {
   );
 }
 
-export function getElementBounds(el: CanvasElementItem): WorldBounds | null {
+export function getTaskCardBounds(card: {
+  posX: number;
+  posY: number;
+  subtasksCount: number;
+}): WorldBounds {
+  const estHeight = 160 + card.subtasksCount * 30;
+  return {
+    minX: card.posX,
+    minY: card.posY,
+    maxX: card.posX + 316,
+    maxY: card.posY + estHeight,
+  };
+}
+
+export function getElementBounds(
+  el: CanvasElementItem,
+  allElements?: CanvasElementItem[],
+  taskCards?: TaskCardBoundInput[],
+): WorldBounds | null {
   if (el.payload.kind === "stroke") {
     const pts = el.payload.points;
     if (pts.length < 2) return null;
@@ -55,21 +87,27 @@ export function getElementBounds(el: CanvasElementItem): WorldBounds | null {
   }
 
   if (el.payload.kind === "connector") {
-    const { x1, y1, x2, y2 } = el.payload;
-    if (
-      x1 === undefined ||
-      y1 === undefined ||
-      x2 === undefined ||
-      y2 === undefined
-    ) {
-      return null;
-    }
+    const resolved =
+      allElements && taskCards
+        ? resolveConnectorEndpoints(el.payload, allElements, taskCards)
+        : el.payload.x1 !== undefined &&
+            el.payload.y1 !== undefined &&
+            el.payload.x2 !== undefined &&
+            el.payload.y2 !== undefined
+          ? {
+              x1: el.payload.x1,
+              y1: el.payload.y1,
+              x2: el.payload.x2,
+              y2: el.payload.y2,
+            }
+          : null;
+    if (!resolved) return null;
     const pad = 10;
     return {
-      minX: Math.min(x1, x2) - pad,
-      minY: Math.min(y1, y2) - pad,
-      maxX: Math.max(x1, x2) + pad,
-      maxY: Math.max(y1, y2) + pad,
+      minX: Math.min(resolved.x1, resolved.x2) - pad,
+      minY: Math.min(resolved.y1, resolved.y2) - pad,
+      maxX: Math.max(resolved.x1, resolved.x2) + pad,
+      maxY: Math.max(resolved.y1, resolved.y2) + pad,
     };
   }
 
@@ -82,10 +120,14 @@ export function getElementBounds(el: CanvasElementItem): WorldBounds | null {
   if (el.payload.kind === "text") {
     const lines = Math.max(1, el.payload.content.split("\n").length);
     const estHeight = lines * el.payload.fontSize * 1.4 + 16;
+    const estWidth = Math.min(
+      780,
+      Math.max(180, el.payload.content.length * el.payload.fontSize * 0.55 + 32),
+    );
     return {
       minX: el.posX,
       minY: el.posY,
-      maxX: el.posX + 220,
+      maxX: el.posX + estWidth,
       maxY: el.posY + estHeight,
     };
   }
@@ -102,23 +144,164 @@ export function getElementBounds(el: CanvasElementItem): WorldBounds | null {
   return null;
 }
 
-export function getTaskCardBounds(card: {
-  posX: number;
-  posY: number;
-  subtasksCount: number;
-}): WorldBounds {
-  const estHeight = 160 + card.subtasksCount * 30;
+export function findConnectableNodeBoundsById(
+  nodeId: string,
+  elements: CanvasElementItem[],
+  taskCards: TaskCardBoundInput[],
+): WorldBounds | null {
+  const el = elements.find(
+    (item) =>
+      item.id === nodeId &&
+      (item.payload.kind === "sticky" ||
+        item.payload.kind === "text" ||
+        item.payload.kind === "document"),
+  );
+  if (el) {
+    return getElementBounds(el);
+  }
+
+  const card = taskCards.find((item) => item.id === nodeId);
+  if (card) {
+    return getTaskCardBounds(card);
+  }
+
+  return null;
+}
+
+export function findConnectableNodeAtPoint(
+  worldX: number,
+  worldY: number,
+  elements: CanvasElementItem[],
+  taskCards: TaskCardBoundInput[],
+  padding = 14,
+): { id: string; bounds: WorldBounds } | null {
+  for (let i = taskCards.length - 1; i >= 0; i -= 1) {
+    const card = taskCards[i];
+    const bounds = getTaskCardBounds(card);
+    if (
+      worldX >= bounds.minX - padding &&
+      worldX <= bounds.maxX + padding &&
+      worldY >= bounds.minY - padding &&
+      worldY <= bounds.maxY + padding
+    ) {
+      return { id: card.id, bounds };
+    }
+  }
+
+  for (let i = elements.length - 1; i >= 0; i -= 1) {
+    const el = elements[i];
+    if (
+      el.payload.kind !== "sticky" &&
+      el.payload.kind !== "text" &&
+      el.payload.kind !== "document"
+    ) {
+      continue;
+    }
+    const bounds = getElementBounds(el);
+    if (
+      bounds &&
+      worldX >= bounds.minX - padding &&
+      worldX <= bounds.maxX + padding &&
+      worldY >= bounds.minY - padding &&
+      worldY <= bounds.maxY + padding
+    ) {
+      return { id: el.id, bounds };
+    }
+  }
+
+  return null;
+}
+
+export function computeRectEdgeAnchor(
+  bounds: WorldBounds,
+  targetX: number,
+  targetY: number,
+  gap = 5,
+): { x: number; y: number } {
+  const cx = (bounds.minX + bounds.maxX) / 2;
+  const cy = (bounds.minY + bounds.maxY) / 2;
+  const halfW = (bounds.maxX - bounds.minX) / 2 + gap;
+  const halfH = (bounds.maxY - bounds.minY) / 2 + gap;
+
+  const dx = targetX - cx;
+  const dy = targetY - cy;
+
+  if (Math.abs(dx) < 0.001 && Math.abs(dy) < 0.001) {
+    return { x: cx, y: bounds.maxY + gap };
+  }
+
+  const scaleX = Math.abs(dx) > 0.001 ? halfW / Math.abs(dx) : Infinity;
+  const scaleY = Math.abs(dy) > 0.001 ? halfH / Math.abs(dy) : Infinity;
+  const scale = Math.min(scaleX, scaleY);
+
   return {
-    minX: card.posX,
-    minY: card.posY,
-    maxX: card.posX + 316,
-    maxY: card.posY + estHeight,
+    x: cx + dx * scale,
+    y: cy + dy * scale,
   };
+}
+
+export function resolveConnectorEndpoints(
+  connector: ConnectorPayload,
+  elements: CanvasElementItem[],
+  taskCards: TaskCardBoundInput[],
+): ConnectorEndpoints | null {
+  const fromBounds = connector.fromElementId
+    ? findConnectableNodeBoundsById(connector.fromElementId, elements, taskCards)
+    : null;
+  const toBounds = connector.toElementId
+    ? findConnectableNodeBoundsById(connector.toElementId, elements, taskCards)
+    : null;
+
+  if (fromBounds && toBounds) {
+    const fromCenterX = (fromBounds.minX + fromBounds.maxX) / 2;
+    const fromCenterY = (fromBounds.minY + fromBounds.maxY) / 2;
+    const toCenterX = (toBounds.minX + toBounds.maxX) / 2;
+    const toCenterY = (toBounds.minY + toBounds.maxY) / 2;
+
+    const start = computeRectEdgeAnchor(fromBounds, toCenterX, toCenterY, 4);
+    const end = computeRectEdgeAnchor(toBounds, fromCenterX, fromCenterY, 6);
+    return { x1: start.x, y1: start.y, x2: end.x, y2: end.y };
+  }
+
+  if (
+    fromBounds &&
+    connector.x2 !== undefined &&
+    connector.y2 !== undefined
+  ) {
+    const start = computeRectEdgeAnchor(
+      fromBounds,
+      connector.x2,
+      connector.y2,
+      4,
+    );
+    return { x1: start.x, y1: start.y, x2: connector.x2, y2: connector.y2 };
+  }
+
+  if (toBounds && connector.x1 !== undefined && connector.y1 !== undefined) {
+    const end = computeRectEdgeAnchor(toBounds, connector.x1, connector.y1, 6);
+    return { x1: connector.x1, y1: connector.y1, x2: end.x, y2: end.y };
+  }
+
+  if (
+    connector.x1 !== undefined &&
+    connector.y1 !== undefined &&
+    connector.x2 !== undefined &&
+    connector.y2 !== undefined
+  ) {
+    return {
+      x1: connector.x1,
+      y1: connector.y1,
+      x2: connector.x2,
+      y2: connector.y2,
+    };
+  }
+
+  return null;
 }
 
 export function computeContentBounds(
   elements: CanvasElementItem[],
-  taskCards: Array<{ posX: number; posY: number; subtasksCount: number }>,
+  taskCards: TaskCardBoundInput[],
 ): WorldBounds | null {
   let minX = Infinity;
   let minY = Infinity;
@@ -134,7 +317,7 @@ export function computeContentBounds(
   };
 
   for (const el of elements) {
-    includeBounds(getElementBounds(el));
+    includeBounds(getElementBounds(el, elements, taskCards));
   }
 
   for (const card of taskCards) {
@@ -230,6 +413,7 @@ export function drawConnectorArrow(
   y2: number,
   color = "#4f46e5",
   isSelected = false,
+  label?: string,
 ) {
   const angle = Math.atan2(y2 - y1, x2 - x1);
   const headLen = 12;
@@ -270,6 +454,33 @@ export function drawConnectorArrow(
   );
   ctx.closePath();
   ctx.fill();
+
+  const trimmedLabel = label?.trim();
+  if (trimmedLabel) {
+    const midX = (x1 + x2) / 2;
+    const midY = (y1 + y2) / 2;
+    ctx.font = "500 12px ui-sans-serif, system-ui, -apple-system, sans-serif";
+    const textWidth = ctx.measureText(trimmedLabel).width;
+    const padX = 8;
+    const pillW = textWidth + padX * 2;
+    const pillH = 22;
+    const rx = midX - pillW / 2;
+    const ry = midY - pillH / 2;
+
+    ctx.fillStyle = "#ffffff";
+    ctx.strokeStyle = isSelected ? "#4f46e5" : "#e4e4e7";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(rx, ry, pillW, pillH, 999);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#27272a";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(trimmedLabel, midX, midY + 0.5);
+  }
+
   ctx.restore();
 }
 
@@ -333,20 +544,21 @@ export function hitTestStroke(
   return false;
 }
 
-export function hitTestConnector(
+export function hitTestConnectorEndpoints(
   worldX: number,
   worldY: number,
-  connector: ConnectorPayload,
+  endpoints: ConnectorEndpoints,
   tolerance = 12,
 ): boolean {
-  const { x1, y1, x2, y2 } = connector;
-  if (
-    x1 === undefined ||
-    y1 === undefined ||
-    x2 === undefined ||
-    y2 === undefined
-  ) {
-    return false;
-  }
-  return distanceToSegmentSq(worldX, worldY, x1, y1, x2, y2) <= tolerance * tolerance;
+  return (
+    distanceToSegmentSq(
+      worldX,
+      worldY,
+      endpoints.x1,
+      endpoints.y1,
+      endpoints.x2,
+      endpoints.y2,
+    ) <=
+    tolerance * tolerance
+  );
 }

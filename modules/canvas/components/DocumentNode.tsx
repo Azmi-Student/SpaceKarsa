@@ -45,6 +45,7 @@ export function DocumentNode({
   return (
     <div
       data-canvas-node="true"
+      data-canvas-node-id={element.id}
       onPointerDown={(event) => {
         if (!isInteractive) return;
         event.stopPropagation();

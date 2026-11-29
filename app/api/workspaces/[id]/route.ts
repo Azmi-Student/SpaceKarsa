@@ -4,6 +4,7 @@ import { renameWorkspaceSchema } from "@/modules/workspaces/workspaces.schema";
 import {
   deleteWorkspace,
   getWorkspaceForUser,
+  listWorkspaceMembersForUser,
   renameWorkspace,
 } from "@/modules/workspaces/workspaces.service";
 
@@ -15,8 +16,11 @@ export async function GET(_request: Request, context: WorkspaceRouteContext) {
   try {
     const user = await requireApiUser();
     const { id } = await context.params;
-    const workspace = await getWorkspaceForUser(id, user.id);
-    return ok({ workspace });
+    const [workspace, members] = await Promise.all([
+      getWorkspaceForUser(id, user.id),
+      listWorkspaceMembersForUser(id, user.id),
+    ]);
+    return ok({ workspace, members });
   } catch (error) {
     return handleRouteError(error);
   }

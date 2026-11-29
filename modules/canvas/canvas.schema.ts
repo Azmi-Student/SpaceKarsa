@@ -10,7 +10,18 @@ export const STICKY_COLORS = [
   "indigo",
 ] as const;
 
-export type StickyColor = (typeof STICKY_COLORS)[number];
+export type StickyPresetColor = (typeof STICKY_COLORS)[number];
+
+export const hexColorSchema = z
+  .string()
+  .regex(/^#[0-9a-fA-F]{6}$/, "Format warna hex harus #RRGGBB");
+
+export const stickyColorSchema = z.union([
+  z.enum(STICKY_COLORS),
+  hexColorSchema,
+]);
+
+export type StickyColor = z.infer<typeof stickyColorSchema>;
 
 export const strokePayloadSchema = z.object({
   kind: z.literal("stroke"),
@@ -25,12 +36,17 @@ export const textPayloadSchema = z.object({
   content: z.string().max(4000),
   fontSize: z.number().finite().min(12).max(72),
   color: z.string().min(1).max(32),
+  backgroundColor: hexColorSchema.nullable().optional(),
+  bold: z.boolean().optional(),
+  italic: z.boolean().optional(),
+  underline: z.boolean().optional(),
+  align: z.enum(["left", "center", "right"]).optional(),
 });
 
 export const stickyPayloadSchema = z.object({
   kind: z.literal("sticky"),
   content: z.string().max(4000),
-  color: z.enum(STICKY_COLORS),
+  color: stickyColorSchema,
   width: z.number().finite().min(140).max(520),
   height: z.number().finite().min(120).max(520),
 });

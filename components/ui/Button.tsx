@@ -1,7 +1,7 @@
 import type { ButtonHTMLAttributes } from "react";
 
 type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
-type ButtonSize = "sm" | "md" | "lg";
+type ButtonSize = "sm" | "md" | "lg" | "icon";
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
@@ -24,6 +24,7 @@ const SIZE_CLASSES: Record<ButtonSize, string> = {
   sm: "h-9 px-3 text-xs rounded-lg gap-1.5",
   md: "h-10 px-4 text-sm rounded-xl gap-2",
   lg: "h-11 px-4 text-sm rounded-xl gap-2",
+  icon: "h-8 w-8 shrink-0 p-0 rounded-lg",
 };
 
 export function Button({

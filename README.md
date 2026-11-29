@@ -12,7 +12,7 @@
 
 **SpaceKarsa** menyatukan kebebasan papan tulis digital (*infinite study canvas*) dengan manajemen tugas terstruktur (*Actionable Task Card*) dan indeksasi dokumen kuliah dalam satu ruang kerja. Mahasiswa dapat meletakkan materi PDF/teks, menggambar coretan bebas, menulis catatan, lalu menghasilkan kartu tugas beserta checklist sub-task secara otomatis menggunakan Karsa AI.
 
-Dokumen spesifikasi lengkap tersedia di [`PRD.md`](./PRD.md) (MVP v1.2).
+Dokumen spesifikasi lengkap tersedia di [`PRD.md`](./PRD.md) (MVP v1.2) dan pelacakan progres detail di [`PROGRESS.md`](./PROGRESS.md).
 
 ---
 
@@ -23,12 +23,12 @@ Dokumen spesifikasi lengkap tersedia di [`PRD.md`](./PRD.md) (MVP v1.2).
 | Kode | Fitur | Status | Ringkasan Implementasi |
 | :--- | :--- | :--- | :--- |
 | **AUTH-01** | Google OAuth 2.0 | Selesai | Login 1-klik akun Google (OAuth 2.0 Authorization Code + PKCE + CSRF state) yang otomatis menarik nama, email, dan foto profil Google. |
-| **AUTH-02** | Guest / Demo Mode | Selesai | Masuk instan 1-klik dari landing page untuk demo tanpa hambatan, plus autentikasi Email & Password. |
+| **AUTH-02** | Guest / Demo Mode | Selesai | Masuk instan 1-klik dengan auto-seed kanvas demo siap pakai (*Demo SpaceKarsa — Cloud Computing*), plus autentikasi Email & Password. |
 | **AUTH-03** | Session & Link Redirect | Selesai | Sesi HTTP-only cookie bertanda tangan HMAC-SHA256 + redirect otomatis ke kanvas tujuan setelah login lewat Share Link (`/join/[token]`). |
-| **CORE-01** | Workspace Dashboard | Selesai | Buat kanvas baru (termasuk starter template), lihat daftar kanvas pribadi/bersama, rename, hapus, dan salin Share Link kolaborasi. |
-| **CORE-02** | Responsive Infinite Canvas | Selesai | Kanvas tak terbatas dengan pan & zoom mulus (mouse/trackpad/tombol + Fit-to-Content), freehand drawing, sticky note, teks, undo/redo, rename judul inline, dan auto-save ke PostgreSQL. |
-| **CORE-03** | Smart Document Drop | Selesai | Upload / drag-and-drop PDF, `.txt`, dan `.md` (mode *Materi Kuliah* & *Soal/Instruksi Tugas*) dengan ekstraksi teks per halaman ke `document_chunks` serta preview file. |
-| **CORE-05** | Actionable Task Card | Selesai | Generasi kartu tugas terstruktur (judul, tag mata kuliah, checklist sub-task interaktif, estimasi deadline) dari teks bebas maupun dokumen PDF menggunakan Gemini Interactions API (`gemini-3.5-flash-lite`) + mode manual & edit inline. |
+| **CORE-01** | Workspace Dashboard | Selesai | Buat kanvas baru (5 starter template + strip mulai cepat), *Live SVG Mini-Preview*, cari/urutkan, gabung via link/token, rename, hapus tunggal/massal, dan salin Share Link. |
+| **CORE-02** | Responsive Infinite Canvas | Selesai | Kanvas tak terbatas dengan pan & zoom (`20%–300%`, scroll, pinch 2 jari, Fit-to-Content, Fullscreen), Select/Marquee multi-select, Coret, Stabilo, Smart Auto-Snap Connector berlabel, Eraser, Teks, Sticky Note *resizable*, Undo/Redo, tooltip instan, Avatar Stack, dan auto-save PostgreSQL. |
+| **CORE-03** | Smart Document Drop | Selesai (Dasar) | Upload / drag-and-drop PDF, `.txt`, dan `.md` (mode *Materi Kuliah* & *Soal Tugas*) dengan ekstraksi teks per halaman ke `document_chunks`, pratinjau file, serta tombol klip langsung di Karsa AI Agent. |
+| **CORE-05** | Actionable Task Card & Karsa AI Agent | Selesai | **Karsa AI Agent** (*Gemini Interactions API `gemini-3.5-flash-lite`*, Structured JSON Output) sadar isi kanvas & tampilan aktif (*Kanvas* / *Board Kanban 3 Kolom*) untuk membuat mindmap berpanah, memecah dokumen/catatan jadi Task Card dengan deadline akurat WIB (`+07:00`) dan *assignee* `@Nama`, plus mode Task Manual & urgensi tenggat. |
 
 ### Direncanakan — Final Build Session (7–16 Des 2026)
 
@@ -52,7 +52,7 @@ Dokumen spesifikasi lengkap tersedia di [`PRD.md`](./PRD.md) (MVP v1.2).
 
 ```text
 app/            # Next.js App Router (halaman, layout, API route handler tipis)
-modules/        # Modul domain (auth, workspaces, canvas, documents, tasks)
+modules/        # Modul domain (auth, workspaces, canvas, documents, tasks, ai)
   <domain>/
     *.schema.ts       # Skema Zod & tipe DTO
     *.repository.ts   # Query Prisma ORM

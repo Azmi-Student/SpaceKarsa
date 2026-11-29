@@ -1,4 +1,5 @@
-import type { StickyColor } from "./canvas.schema";
+import type { CSSProperties } from "react";
+import type { StickyColor, StickyPresetColor } from "./canvas.schema";
 
 export type CanvasTool =
   | "select"
@@ -49,12 +50,13 @@ export const TEXT_SIZES = [
 ] as const;
 
 export const STICKY_STYLE_MAP: Record<
-  StickyColor,
+  StickyPresetColor,
   {
     label: string;
     bg: string;
     border: string;
     swatch: string;
+    swatchHex: string;
     text: string;
   }
 > = {
@@ -63,6 +65,7 @@ export const STICKY_STYLE_MAP: Record<
     bg: "bg-amber-50",
     border: "border-amber-200",
     swatch: "bg-amber-300",
+    swatchHex: "#fef3c7",
     text: "text-amber-950",
   },
   emerald: {
@@ -70,6 +73,7 @@ export const STICKY_STYLE_MAP: Record<
     bg: "bg-emerald-50",
     border: "border-emerald-200",
     swatch: "bg-emerald-300",
+    swatchHex: "#d1fae5",
     text: "text-emerald-950",
   },
   sky: {
@@ -77,6 +81,7 @@ export const STICKY_STYLE_MAP: Record<
     bg: "bg-sky-50",
     border: "border-sky-200",
     swatch: "bg-sky-300",
+    swatchHex: "#e0f2fe",
     text: "text-sky-950",
   },
   rose: {
@@ -84,6 +89,7 @@ export const STICKY_STYLE_MAP: Record<
     bg: "bg-rose-50",
     border: "border-rose-200",
     swatch: "bg-rose-300",
+    swatchHex: "#ffe4e6",
     text: "text-rose-950",
   },
   indigo: {
@@ -91,6 +97,58 @@ export const STICKY_STYLE_MAP: Record<
     bg: "bg-indigo-50",
     border: "border-indigo-200",
     swatch: "bg-indigo-300",
+    swatchHex: "#e0e7ff",
     text: "text-indigo-950",
   },
 };
+
+export function isStickyPresetColor(
+  color: StickyColor,
+): color is StickyPresetColor {
+  return color in STICKY_STYLE_MAP;
+}
+
+function isDarkHexColor(hex: string): boolean {
+  const clean = hex.replace("#", "");
+  if (clean.length !== 6) return false;
+  const r = Number.parseInt(clean.slice(0, 2), 16);
+  const g = Number.parseInt(clean.slice(2, 4), 16);
+  const b = Number.parseInt(clean.slice(4, 6), 16);
+  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  return luminance < 0.56;
+}
+
+export function resolveStickyVisualStyle(color: StickyColor): {
+  containerClass: string;
+  containerStyle?: CSSProperties;
+  textClass: string;
+  placeholderClass: string;
+  chromeClass: string;
+  pickerHex: string;
+} {
+  if (isStickyPresetColor(color)) {
+    const preset = STICKY_STYLE_MAP[color];
+    return {
+      containerClass: `${preset.bg} ${preset.border}`,
+      textClass: preset.text,
+      placeholderClass: "placeholder:text-black/35",
+      chromeClass: "text-black/25",
+      pickerHex: preset.swatchHex,
+    };
+  }
+
+  const dark = isDarkHexColor(color);
+  return {
+    containerClass: "",
+    containerStyle: {
+      backgroundColor: color,
+      borderColor: dark ? "rgba(255, 255, 255, 0.22)" : "rgba(24, 24, 27, 0.14)",
+    },
+    textClass: dark ? "text-white" : "text-zinc-900",
+    placeholderClass: dark
+      ? "placeholder:text-white/55"
+      : "placeholder:text-black/40",
+    chromeClass: dark ? "text-white/45" : "text-black/30",
+    pickerHex: color,
+  };
+}

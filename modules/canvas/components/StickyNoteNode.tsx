@@ -2,19 +2,25 @@
 
 import { GripHorizontal, Trash2 } from "lucide-react";
 import { useRef, type PointerEvent } from "react";
-import { STICKY_STYLE_MAP } from "../canvas.constants";
+import {
+  isStickyPresetColor,
+  resolveStickyVisualStyle,
+  STICKY_STYLE_MAP,
+} from "../canvas.constants";
 import {
   STICKY_COLORS,
   type CanvasElementItem,
-  type StickyColor,
   type StickyPayload,
+  type StickyPresetColor,
 } from "../canvas.schema";
+import { CustomColorSwatch } from "./CustomColorSwatch";
 
 interface StickyNoteNodeProps {
   element: CanvasElementItem;
   payload: StickyPayload;
   zoom: number;
   isSelected: boolean;
+  showActionBar?: boolean;
   isInteractive: boolean;
   isEraser: boolean;
   autoFocus?: boolean;
@@ -29,6 +35,7 @@ export function StickyNoteNode({
   payload,
   zoom,
   isSelected,
+  showActionBar = true,
   isInteractive,
   isEraser,
   autoFocus = false,
@@ -37,7 +44,7 @@ export function StickyNoteNode({
   onChangePayload,
   onDelete,
 }: StickyNoteNodeProps) {
-  const style = STICKY_STYLE_MAP[payload.color];
+  const visual = resolveStickyVisualStyle(payload.color);
   const resizeStateRef = useRef<{
     startClientX: number;
     startClientY: number;
@@ -81,6 +88,7 @@ export function StickyNoteNode({
   return (
     <div
       data-canvas-node="true"
+      data-canvas-node-id={element.id}
       onPointerDown={(event) => {
         if (isEraser) {
           event.stopPropagation();
@@ -95,18 +103,19 @@ export function StickyNoteNode({
         transform: `translate3d(${element.posX}px, ${element.posY}px, 0)`,
         width: payload.width,
         minHeight: payload.height,
+        ...visual.containerStyle,
       }}
-      className={`absolute top-0 left-0 flex flex-col rounded-xl border shadow-xs transition-shadow ${style.bg} ${style.border} ${
+      className={`absolute top-0 left-0 flex flex-col rounded-xl border shadow-xs transition-shadow ${visual.containerClass} ${
         isSelected ? "ring-2 ring-indigo-600 ring-offset-2" : ""
       } ${isEraser ? "cursor-pointer hover:opacity-65" : ""}`}
     >
-      {/* Floating Action Bar when selected */}
-      {isSelected && isInteractive && (
+      {/* Floating Action Bar when single-selected */}
+      {isSelected && showActionBar && isInteractive && (
         <div
           onPointerDown={(event) => event.stopPropagation()}
           className="absolute -top-10 left-0 flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-2 py-1 shadow-sm"
         >
-          {STICKY_COLORS.map((colorKey: StickyColor) => (
+          {STICKY_COLORS.map((colorKey: StickyPresetColor) => (
             <button
               key={colorKey}
               type="button"
@@ -120,6 +129,13 @@ export function StickyNoteNode({
               }`}
             />
           ))}
+          <CustomColorSwatch
+            size="sm"
+            value={visual.pickerHex}
+            isActive={!isStickyPresetColor(payload.color)}
+            label="Pilih warna sticky bebas"
+            onChange={(hex) => onChangePayload({ ...payload, color: hex })}
+          />
           <div className="mx-0.5 h-3.5 w-px bg-zinc-200" aria-hidden="true" />
           <button
             type="button"
@@ -145,20 +161,21 @@ export function StickyNoteNode({
           isInteractive && !isEraser ? "cursor-grab active:cursor-grabbing" : ""
         }`}
       >
-        <GripHorizontal className="h-3.5 w-3.5 text-black/25" />
+        <GripHorizontal className={`h-3.5 w-3.5 ${visual.chromeClass}`} />
       </div>
 
       {/* Inline Editable Textarea */}
       <textarea
         value={payload.content}
         autoFocus={autoFocus}
+        spellCheck={false}
         readOnly={!isInteractive || isEraser}
         placeholder="Tulis catatan..."
         onChange={(event) =>
           onChangePayload({ ...payload, content: event.target.value })
         }
         onFocus={onSelect}
-        className={`flex-1 resize-none bg-transparent px-3.5 pb-3.5 text-sm leading-relaxed outline-none placeholder:text-black/35 ${style.text} ${
+        className={`flex-1 resize-none bg-transparent px-3.5 pb-3.5 text-sm leading-relaxed outline-none ${visual.placeholderClass} ${visual.textClass} ${
           !isInteractive || isEraser ? "pointer-events-none select-none" : ""
         }`}
       />
@@ -174,7 +191,7 @@ export function StickyNoteNode({
           onPointerMove={handleResizePointerMove}
           onPointerUp={handleResizePointerUp}
           onPointerCancel={handleResizePointerUp}
-          className="absolute right-1 bottom-1 flex h-4 w-4 cursor-nwse-resize touch-none items-end justify-end rounded-br-lg p-0.5 text-black/30 hover:text-indigo-600"
+          className={`absolute right-1 bottom-1 flex h-4 w-4 cursor-nwse-resize touch-none items-end justify-end rounded-br-lg p-0.5 hover:text-indigo-600 ${visual.chromeClass}`}
         >
           <span className="block h-2 w-2 border-r-2 border-b-2 border-current" />
         </button>

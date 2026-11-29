@@ -46,6 +46,7 @@ async function LoginGate({ searchParams }: LoginPageProps) {
 
   return (
     <LoginCard
+      key={initialMode}
       callbackUrl={callbackUrl}
       googleEnabled={googleEnabled}
       initialMode={initialMode}
@@ -56,7 +57,7 @@ async function LoginGate({ searchParams }: LoginPageProps) {
 
 function LoginSkeleton() {
   return (
-    <div className="grid min-h-screen w-full bg-white lg:grid-cols-2">
+    <div className="grid min-h-dvh w-full bg-white lg:grid-cols-2">
       <div className="flex items-center justify-center p-8 sm:p-12">
         <div className="h-[400px] w-full max-w-[360px] animate-pulse rounded-2xl bg-zinc-100" />
       </div>
@@ -67,7 +68,7 @@ function LoginSkeleton() {
 
 export default function LoginPage({ searchParams }: LoginPageProps) {
   return (
-    <main className="min-h-screen w-full bg-white">
+    <main className="min-h-dvh w-full bg-white">
       <Suspense fallback={<LoginSkeleton />}>
         <LoginGate searchParams={searchParams} />
       </Suspense>

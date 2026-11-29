@@ -3,19 +3,29 @@
 import {
   Calendar,
   Check,
+  ChevronDown,
   GripHorizontal,
   Pencil,
   Plus,
   Trash2,
+  UserPlus,
   X,
 } from "lucide-react";
 import { useState, type FormEvent, type PointerEvent } from "react";
-import type { TaskSourceType, TaskStatus } from "@/generated/prisma/client";
+import type { TaskSourceType } from "@/generated/prisma/client";
+import type { WorkspaceMemberSummary } from "@/modules/workspaces/workspaces.schema";
 import type { TaskPatchPayload } from "../hooks/useTaskCards";
+import {
+  deriveStatusFromSubtasks,
+  getDeadlineBadgeMeta,
+  TASK_STATUS_META,
+  TASK_STATUS_ORDER,
+} from "../tasks.presenter";
 import type { TaskCardItem, TaskSubtask } from "../tasks.schema";
 
 interface TaskCardNodeProps {
   taskCard: TaskCardItem;
+  members: WorkspaceMemberSummary[];
   isSelected: boolean;
   isInteractive: boolean;
   onSelect: () => void;
@@ -23,27 +33,6 @@ interface TaskCardNodeProps {
   onUpdate: (patch: TaskPatchPayload) => void;
   onDelete: () => void;
 }
-
-const STATUS_META: Record<
-  TaskStatus,
-  { label: string; next: TaskStatus; badgeClass: string }
-> = {
-  todo: {
-    label: "To Do",
-    next: "in_progress",
-    badgeClass: "bg-zinc-100 text-zinc-700 hover:bg-zinc-200",
-  },
-  in_progress: {
-    label: "Proses",
-    next: "done",
-    badgeClass: "bg-amber-50 text-amber-700 hover:bg-amber-100",
-  },
-  done: {
-    label: "Selesai",
-    next: "todo",
-    badgeClass: "bg-emerald-50 text-emerald-700 hover:bg-emerald-100",
-  },
-};
 
 const MAX_SUBTASKS = 30;
 
@@ -54,17 +43,6 @@ const SOURCE_LABELS: Record<TaskSourceType, string> = {
   ocr: "Karsa AI · Kamera",
 };
 
-function formatDeadline(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "";
-  return new Intl.DateTimeFormat("id-ID", {
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(date);
-}
-
 function toDatetimeLocalValue(iso: string | null): string {
   if (!iso) return "";
   const date = new Date(iso);
@@ -73,19 +51,9 @@ function toDatetimeLocalValue(iso: string | null): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-function deriveStatusFromSubtasks(
-  subtasks: TaskSubtask[],
-  fallback: TaskStatus,
-): TaskStatus {
-  if (subtasks.length === 0) return fallback;
-  const completedCount = subtasks.filter((item) => item.done).length;
-  if (completedCount === 0) return "todo";
-  if (completedCount === subtasks.length) return "done";
-  return "in_progress";
-}
-
 export function TaskCardNode({
   taskCard,
+  members,
   isSelected,
   isInteractive,
   onSelect,
@@ -95,8 +63,12 @@ export function TaskCardNode({
 }: TaskCardNodeProps) {
   const [newSubtaskText, setNewSubtaskText] = useState("");
   const [editingSubtaskId, setEditingSubtaskId] = useState<string | null>(null);
+  const [assigningSubtaskId, setAssigningSubtaskId] = useState<string | null>(
+    null,
+  );
   const [draftSubtaskText, setDraftSubtaskText] = useState("");
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [isStatusMenuOpen, setIsStatusMenuOpen] = useState(false);
   const [isEditingMeta, setIsEditingMeta] = useState(false);
   const [draftTitle, setDraftTitle] = useState(taskCard.title);
   const [draftCourseTag, setDraftCourseTag] = useState(
@@ -111,8 +83,11 @@ export function TaskCardNode({
   const progressPct =
     totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
 
-  const statusMeta = STATUS_META[taskCard.status];
+  const statusMeta = TASK_STATUS_META[taskCard.status];
   const isDone = taskCard.status === "done";
+  const deadlineMeta = taskCard.deadline
+    ? getDeadlineBadgeMeta(taskCard.deadline, isDone)
+    : null;
 
   function openMetaEditor() {
     setDraftTitle(taskCard.title);
@@ -174,6 +149,14 @@ export function TaskCardNode({
     onUpdate({ subtasks: nextSubtasks });
   }
 
+  function handleAssignSubtask(subtaskId: string, assigneeName: string | null) {
+    const nextSubtasks = taskCard.subtasks.map((item) =>
+      item.id === subtaskId ? { ...item, assigneeName } : item,
+    );
+    onUpdate({ subtasks: nextSubtasks });
+    setAssigningSubtaskId(null);
+  }
+
   function handleAddSubtask(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const trimmed = newSubtaskText.trim();
@@ -191,6 +174,7 @@ export function TaskCardNode({
   return (
     <article
       data-canvas-node="true"
+      data-canvas-node-id={taskCard.id}
       onPointerDown={(event) => {
         if (!isInteractive) return;
         event.stopPropagation();
@@ -272,32 +256,68 @@ export function TaskCardNode({
           <>
             {/* Top Metadata Row */}
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5">
+              <div className="relative flex items-center gap-1.5">
                 {taskCard.courseTag && (
-                  <span className="max-w-[140px] truncate rounded-md bg-indigo-50 px-2 py-0.5 text-[11px] font-medium text-indigo-700">
+                  <span className="max-w-[130px] truncate rounded-md bg-indigo-50 px-2 py-0.5 text-[11px] font-medium text-indigo-700">
                     {taskCard.courseTag}
                   </span>
                 )}
                 <button
                   type="button"
                   onPointerDown={(event) => event.stopPropagation()}
-                  onClick={() => onUpdate({ status: statusMeta.next })}
+                  onClick={() => setIsStatusMenuOpen((prev) => !prev)}
                   disabled={!isInteractive}
-                  title="Klik untuk ubah status tugas"
-                  className={`cursor-pointer rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors disabled:cursor-default ${statusMeta.badgeClass}`}
+                  title="Ubah status tugas"
+                  aria-expanded={isStatusMenuOpen}
+                  className={`inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors disabled:cursor-default ${statusMeta.badgeClass}`}
                 >
-                  {statusMeta.label}
+                  <span className={`h-1.5 w-1.5 rounded-full ${statusMeta.dotClass}`} />
+                  <span>{statusMeta.label}</span>
+                  {isInteractive && <ChevronDown className="h-3 w-3 opacity-65" />}
                 </button>
+
+                {isStatusMenuOpen && isInteractive && (
+                  <div
+                    onPointerDown={(event) => event.stopPropagation()}
+                    className="animate-modal-in absolute top-7 left-0 z-30 w-32 rounded-lg border border-zinc-200 bg-white p-1 shadow-md"
+                  >
+                    {TASK_STATUS_ORDER.map((statusOption) => {
+                      const optMeta = TASK_STATUS_META[statusOption];
+                      const active = taskCard.status === statusOption;
+                      return (
+                        <button
+                          key={statusOption}
+                          type="button"
+                          onClick={() => {
+                            setIsStatusMenuOpen(false);
+                            if (!active) {
+                              onUpdate({ status: statusOption });
+                            }
+                          }}
+                          className={`flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs font-medium transition-colors ${
+                            active
+                              ? "bg-indigo-50 text-indigo-700"
+                              : "text-zinc-700 hover:bg-zinc-100"
+                          }`}
+                        >
+                          <span
+                            className={`h-2 w-2 rounded-full ${optMeta.dotClass}`}
+                          />
+                          <span>{optMeta.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
 
-              {taskCard.deadline && (
+              {deadlineMeta && (
                 <span
-                  className={`inline-flex items-center gap-1 text-[11px] font-medium tabular-nums ${
-                    isDone ? "text-emerald-700" : "text-amber-700"
-                  }`}
+                  title={deadlineMeta.title}
+                  className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium tabular-nums ${deadlineMeta.className}`}
                 >
-                  <Calendar className="h-3 w-3" />
-                  <span>{formatDeadline(taskCard.deadline)}</span>
+                  <Calendar className="h-3 w-3 shrink-0" />
+                  <span>{deadlineMeta.text}</span>
                 </span>
               )}
             </div>
@@ -347,113 +367,193 @@ export function TaskCardNode({
           ) : (
             taskCard.subtasks.map((subtask) => {
               const isEditingThis = editingSubtaskId === subtask.id;
+              const isAssigningThis = assigningSubtaskId === subtask.id;
               return (
                 <li
                   key={subtask.id}
-                  className="group flex items-start justify-between gap-2 text-xs"
+                  className="group relative flex flex-col gap-1 text-xs"
                 >
-                  {isEditingThis ? (
-                    <form
-                      onSubmit={(event) => {
-                        event.preventDefault();
-                        commitEditSubtask(subtask.id);
-                      }}
-                      className="flex min-w-0 flex-1 items-center gap-1.5"
-                    >
-                      <input
-                        type="text"
-                        autoFocus
-                        maxLength={300}
-                        value={draftSubtaskText}
-                        onChange={(event) =>
-                          setDraftSubtaskText(event.target.value)
-                        }
-                        onBlur={() => commitEditSubtask(subtask.id)}
-                        onKeyDown={(event) => {
-                          if (event.key === "Escape") {
-                            setEditingSubtaskId(null);
-                            setDraftSubtaskText("");
-                          }
+                  <div className="flex items-start justify-between gap-2">
+                    {isEditingThis ? (
+                      <form
+                        onSubmit={(event) => {
+                          event.preventDefault();
+                          commitEditSubtask(subtask.id);
                         }}
-                        aria-label="Edit teks sub-task"
-                        className="h-7 min-w-0 flex-1 rounded-md border border-indigo-500 bg-white px-2 text-xs text-zinc-900 focus:outline-none focus:ring-2 focus:ring-indigo-600/15"
-                      />
-                    </form>
-                  ) : (
-                    <>
-                      <div className="flex min-w-0 flex-1 items-start gap-2">
+                        className="flex min-w-0 flex-1 items-center gap-1.5"
+                      >
+                        <input
+                          type="text"
+                          autoFocus
+                          maxLength={300}
+                          value={draftSubtaskText}
+                          onChange={(event) =>
+                            setDraftSubtaskText(event.target.value)
+                          }
+                          onBlur={() => commitEditSubtask(subtask.id)}
+                          onKeyDown={(event) => {
+                            if (event.key === "Escape") {
+                              setEditingSubtaskId(null);
+                              setDraftSubtaskText("");
+                            }
+                          }}
+                          aria-label="Edit teks sub-task"
+                          className="h-7 min-w-0 flex-1 rounded-md border border-indigo-500 bg-white px-2 text-xs text-zinc-900 focus:outline-none focus:ring-2 focus:ring-indigo-600/15"
+                        />
+                      </form>
+                    ) : (
+                      <>
+                        <div className="flex min-w-0 flex-1 items-start gap-2">
+                          <button
+                            type="button"
+                            disabled={!isInteractive}
+                            onClick={() => handleToggleSubtask(subtask.id)}
+                            aria-label={
+                              subtask.done
+                                ? "Tandai sub-task belum selesai"
+                                : "Tandai sub-task selesai"
+                            }
+                            className={`mt-0.5 flex h-4 w-4 shrink-0 cursor-pointer items-center justify-center rounded border transition-colors disabled:cursor-default ${
+                              subtask.done
+                                ? "border-emerald-600 bg-emerald-600 text-white"
+                                : "border-zinc-300 bg-white hover:border-indigo-500"
+                            }`}
+                          >
+                            {subtask.done && <Check className="h-3 w-3" />}
+                          </button>
+                          <div className="min-w-0 flex-1">
+                            <span
+                              onClick={() => {
+                                if (isInteractive)
+                                  handleToggleSubtask(subtask.id);
+                              }}
+                              onDoubleClick={(event) => {
+                                if (!isInteractive) return;
+                                event.stopPropagation();
+                                startEditSubtask(subtask);
+                              }}
+                              title={
+                                isInteractive
+                                  ? "Klik untuk centang, klik ganda untuk edit"
+                                  : undefined
+                              }
+                              className={`block leading-relaxed break-words ${
+                                isInteractive ? "cursor-pointer" : ""
+                              } ${
+                                subtask.done
+                                  ? "text-zinc-400 line-through"
+                                  : "text-zinc-700"
+                              }`}
+                            >
+                              {subtask.text}
+                            </span>
+
+                            {subtask.assigneeName && (
+                              <button
+                                type="button"
+                                disabled={!isInteractive}
+                                onClick={() =>
+                                  setAssigningSubtaskId((prev) =>
+                                    prev === subtask.id ? null : subtask.id,
+                                  )
+                                }
+                                title="Ubah penanggung jawab"
+                                className="mt-1 inline-flex max-w-[160px] cursor-pointer items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-medium text-indigo-700 transition-colors hover:bg-indigo-100 disabled:cursor-default"
+                              >
+                                <span className="truncate">
+                                  @{subtask.assigneeName}
+                                </span>
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
+                        {isInteractive && (
+                          <div
+                            className={`mt-0.5 flex shrink-0 items-center gap-0.5 transition-opacity ${
+                              isSelected || isAssigningThis
+                                ? "opacity-75 hover:opacity-100"
+                                : "opacity-0 group-hover:opacity-100"
+                            }`}
+                          >
+                            {members.length > 0 && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setAssigningSubtaskId((prev) =>
+                                    prev === subtask.id ? null : subtask.id,
+                                  )
+                                }
+                                aria-label="Pilih penanggung jawab"
+                                title="Pilih penanggung jawab"
+                                className={`flex h-4 w-4 cursor-pointer items-center justify-center rounded ${
+                                  subtask.assigneeName || isAssigningThis
+                                    ? "text-indigo-600"
+                                    : "text-zinc-400 hover:text-indigo-600"
+                                }`}
+                              >
+                                <UserPlus className="h-2.5 w-2.5" />
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => startEditSubtask(subtask)}
+                              aria-label="Edit sub-task"
+                              title="Edit sub-task"
+                              className="flex h-4 w-4 cursor-pointer items-center justify-center rounded text-zinc-400 hover:text-indigo-600"
+                            >
+                              <Pencil className="h-2.5 w-2.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveSubtask(subtask.id)}
+                              aria-label="Hapus sub-task"
+                              title="Hapus sub-task"
+                              className="flex h-4 w-4 cursor-pointer items-center justify-center rounded text-zinc-400 hover:text-red-600"
+                            >
+                              <X className="h-3 w-3" />
+                            </button>
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </div>
+
+                  {/* Inline Member Assignee Picker */}
+                  {isAssigningThis && isInteractive && (
+                    <div className="ml-6 flex flex-wrap items-center gap-1 rounded-lg border border-zinc-200 bg-zinc-50 p-1.5">
+                      {members.map((member) => {
+                        const isAssigned = subtask.assigneeName === member.name;
+                        return (
+                          <button
+                            key={member.userId}
+                            type="button"
+                            onClick={() =>
+                              handleAssignSubtask(
+                                subtask.id,
+                                isAssigned ? null : member.name,
+                              )
+                            }
+                            className={`max-w-[120px] cursor-pointer truncate rounded-md px-2 py-0.5 text-[10px] font-medium transition-colors ${
+                              isAssigned
+                                ? "bg-indigo-600 text-white"
+                                : "bg-white text-zinc-700 ring-1 ring-zinc-200 hover:bg-indigo-50 hover:text-indigo-700"
+                            }`}
+                          >
+                            {member.name}
+                          </button>
+                        );
+                      })}
+                      {subtask.assigneeName && (
                         <button
                           type="button"
-                          disabled={!isInteractive}
-                          onClick={() => handleToggleSubtask(subtask.id)}
-                          aria-label={
-                            subtask.done
-                              ? "Tandai sub-task belum selesai"
-                              : "Tandai sub-task selesai"
-                          }
-                          className={`mt-0.5 flex h-4 w-4 shrink-0 cursor-pointer items-center justify-center rounded border transition-colors disabled:cursor-default ${
-                            subtask.done
-                              ? "border-emerald-600 bg-emerald-600 text-white"
-                              : "border-zinc-300 bg-white hover:border-indigo-500"
-                          }`}
+                          onClick={() => handleAssignSubtask(subtask.id, null)}
+                          className="cursor-pointer rounded-md px-1.5 py-0.5 text-[10px] font-medium text-zinc-500 hover:bg-zinc-200/70 hover:text-zinc-800"
                         >
-                          {subtask.done && <Check className="h-3 w-3" />}
+                          Hapus PJ
                         </button>
-                        <span
-                          onClick={() => {
-                            if (isInteractive) handleToggleSubtask(subtask.id);
-                          }}
-                          onDoubleClick={(event) => {
-                            if (!isInteractive) return;
-                            event.stopPropagation();
-                            startEditSubtask(subtask);
-                          }}
-                          title={
-                            isInteractive
-                              ? "Klik untuk centang, klik ganda untuk edit"
-                              : undefined
-                          }
-                          className={`min-w-0 flex-1 leading-relaxed break-words ${
-                            isInteractive ? "cursor-pointer" : ""
-                          } ${
-                            subtask.done
-                              ? "text-zinc-400 line-through"
-                              : "text-zinc-700"
-                          }`}
-                        >
-                          {subtask.text}
-                        </span>
-                      </div>
-
-                      {isInteractive && (
-                        <div
-                          className={`mt-0.5 flex shrink-0 items-center gap-0.5 transition-opacity ${
-                            isSelected
-                              ? "opacity-70 hover:opacity-100"
-                              : "opacity-0 group-hover:opacity-100"
-                          }`}
-                        >
-                          <button
-                            type="button"
-                            onClick={() => startEditSubtask(subtask)}
-                            aria-label="Edit sub-task"
-                            title="Edit sub-task"
-                            className="flex h-4 w-4 cursor-pointer items-center justify-center rounded text-zinc-400 hover:text-indigo-600"
-                          >
-                            <Pencil className="h-2.5 w-2.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveSubtask(subtask.id)}
-                            aria-label="Hapus sub-task"
-                            title="Hapus sub-task"
-                            className="flex h-4 w-4 cursor-pointer items-center justify-center rounded text-zinc-400 hover:text-red-600"
-                          >
-                            <X className="h-3 w-3" />
-                          </button>
-                        </div>
                       )}
-                    </>
+                    </div>
                   )}
                 </li>
               );

@@ -54,15 +54,15 @@ SpaceKarsa dibangun dengan arsitektur web full-stack modern menggunakan **Next.j
 | **Framework Web Full-Stack** | Next.js (App Router, TypeScript, Tailwind CSS) | Menangani rendering UI responsif, API Routes untuk orkestrasi AI/ML serta perhitungan kemiripan materi, dan manajemen autentikasi. |
 | **Database & ORM** | PostgreSQL Standar + Prisma ORM (Prisma Client & Studio) | Menyimpan data relasional (`users`, `workspaces`, `task_cards`), state objek kanvas (`JSONB`), dan array vektor embedding dalam kolom `JSONB` dengan skema *type-safe*, migrasi rapi, serta Prisma Studio untuk manajemen data. |
 | **Infrastruktur & Hosting** | Docker & Docker Compose di VPS | Menjalankan container Next.js (berbasis `node:20-slim` agar kompatibel dengan OpenSSL/Prisma), server WebSocket, dan PostgreSQL (`postgres:16-alpine`) secara terisolasi dan stabil. |
-| **Autentikasi & Sesi** | Google OAuth 2.0 (Auth.js / NextAuth + Prisma Adapter) + Guest Session | Login instan sekali klik bagi mahasiswa sekaligus menarik nama dan avatar otomatis untuk label *live cursor*; dilengkapi mode Demo untuk juri. |
-| **Kanvas Visual (Frontend)** | HTML5 Canvas API (Konva.js / Fabric.js) | Mendukung pan & zoom tak terbatas, *freehand drawing*, *sticky note*, serta antarmuka *cardless* dengan menu alat rata kiri yang responsif di desktop dan mobile. |
+| **Autentikasi & Sesi** | Google OAuth 2.0 (PKCE) + Signed HTTP-only Session & Email/Password | Login instan sekali klik bagi mahasiswa sekaligus menarik nama dan avatar otomatis untuk identitas kolaborasi; dilengkapi Email/Password dan mode Demo untuk juri. |
+| **Kanvas Visual (Frontend)** | HTML5 Canvas 2D API Native + React | Mendukung pan & zoom tak terbatas, *freehand drawing*, stabilo, panah *auto-snap*, *sticky note*, serta antarmuka *cardless* dengan menu alat rata kiri yang responsif di desktop dan mobile. |
 | **Machine Learning (Input)** | Web Speech API / Whisper (STT) & Tesseract.js (OCR) | Mengonversi perintah suara dan foto catatan/buku fisik menjadi teks mentah sebelum dikirim ke mesin LLM. |
 | **Core AI Engine (LLM)** | Gemini API (Structured JSON Output & Text Embeddings) | Membaca teks hasil ML/dokumen, mengategorikan tugas, menghasilkan *Actionable Task Card* (JSON), dan membentuk vektor embedding materi. |
 | **Kolaborasi Real-Time** | WebSockets (Socket.io) | Sinkronisasi *live cursor tracking* dan pembaruan teks serta coretan dasar antar-anggota tim dengan latensi rendah pada server VPS. |
 
 ### 2.2. Alur Pipeline Data (`ML → LLM → Prisma / PostgreSQL JSONB → WebSocket`)
 
-1. **Input Capture (ML & Parser Layer):** Perintah suara masuk ke modul Speech-to-Text, foto soal/catatan masuk ke OCR (`Tesseract.js`), dan file PDF masuk ke parser teks (`pdf-parse`/`pdf.js`) pada API Route Next.js.
+1. **Input Capture (ML & Parser Layer):** Perintah suara masuk ke modul Speech-to-Text, foto soal/catatan masuk ke OCR (`Tesseract.js`), dan file PDF/teks masuk ke parser teks (`unpdf` & parser teks/markdown) pada API Route Next.js.
 2. **Reasoning & Structuring (LLM Layer):** Teks mentah dikirim ke Gemini API dengan skema *Structured Output* untuk menghasilkan objek JSON kartu tugas (judul, tag mata kuliah, checklist sub-task, dan estimasi deadline).
 3. **Semantic Matching (Prisma `JSONB` + Next.js):** Teks tugas diubah menjadi vektor embedding, lalu API Route Next.js mengambil potongan materi (`DocumentChunk`) khusus pada workspace tersebut melalui Prisma Client dan menghitung *Cosine Similarity* langsung di server TypeScript untuk memilih referensi paling relevan.
 4. **Persistensi & Broadcast Real-Time:** Kartu tugas baru dan tautan referensi disimpan ke PostgreSQL melalui Prisma ORM (tabel relasional & kolom `Json`), lalu di-broadcast melalui WebSockets ke seluruh kolaborator aktif di kanvas.
@@ -75,7 +75,7 @@ SpaceKarsa dibangun dengan arsitektur web full-stack modern menggunakan **Next.j
 
 | Kode | Nama Fitur | Deskripsi Fungsional | Implementasi Teknis |
 | :--- | :--- | :--- | :--- |
-| **AUTH-01** | Google OAuth Login | Masuk sekali klik menggunakan akun Google untuk mengambil nama dan foto profil sebagai identitas otomatis pada *live cursor*. | Next.js + Auth.js (Google OAuth 2.0 + Prisma Adapter) + PostgreSQL |
+| **AUTH-01** | Google OAuth Login | Masuk sekali klik menggunakan akun Google untuk mengambil nama dan foto profil sebagai identitas otomatis (didukung pula login/daftar Email & Password). | Next.js Route Handlers (Google OAuth 2.0 PKCE + CSRF State) + Prisma ORM |
 | **AUTH-02** | Guest / Demo Mode | Akses cepat tanpa akun Google khusus untuk demonstrasi langsung dan evaluasi juri tanpa hambatan login. | Temporary Session Token (Next.js Middleware) |
 | **AUTH-03** | Session & Link Redirect | Menjaga sesi login tetap aman dan otomatis mengarahkan pengguna ke kanvas tujuan setelah login lewat Share Link. | HTTP-only Cookie / JWT + Callback URL Next.js |
 
@@ -84,10 +84,10 @@ SpaceKarsa dibangun dengan arsitektur web full-stack modern menggunakan **Next.j
 | Kode | Nama Fitur | Deskripsi Fungsional | Layer & Teknologi |
 | :--- | :--- | :--- | :--- |
 | **CORE-01** | Workspace Dashboard | Membuat papan kanvas baru, melihat daftar kanvas pribadi/bersama, mengubah nama atau menghapus papan, serta menyalin Share Link kolaborasi. | Next.js App Router + Prisma ORM + PostgreSQL |
-| **CORE-02** | Responsive Infinite Canvas | Kanvas web tanpa batas (*pan & zoom*) yang responsif di desktop maupun browser mobile, memakai menu alat *cardless* rata kiri, coretan bebas (*drawing*), teks, dan *sticky note* manual. | HTML5 Canvas API (Konva.js / Fabric.js) + Tailwind CSS |
-| **CORE-03** | Smart Document Drop (Dual Mode) | Drag-and-drop file (PDF/gambar/teks) langsung ke kanvas untuk dua kebutuhan: (1) file soal/instruksi langsung diekstrak menjadi kartu tugas, (2) file slide/modul kuliah diindeks teks dan vektornya ke kolom `Json` PostgreSQL sebagai basis referensi materi. | HTML5 Drag & Drop API + `pdf-parse` / `pdf.js` + Prisma ORM |
+| **CORE-02** | Responsive Infinite Canvas | Kanvas web tanpa batas (*pan & zoom*) yang responsif di desktop maupun browser mobile, memakai menu alat *cardless* rata kiri, coretan bebas (*drawing*), stabilo, panah *auto-snap*, teks, dan *sticky note* manual. | HTML5 Canvas 2D API Native + React + Tailwind CSS |
+| **CORE-03** | Smart Document Drop (Dual Mode) | Drag-and-drop file (PDF/gambar/teks) langsung ke kanvas untuk dua kebutuhan: (1) file soal/instruksi langsung diekstrak menjadi kartu tugas, (2) file slide/modul kuliah diindeks teks dan vektornya ke kolom `Json` PostgreSQL sebagai basis referensi materi. | HTML5 Drag & Drop API + `unpdf` / parser teks + Prisma ORM |
 | **CORE-04** | Karsa AI Smart Input | Menangkap perintah suara (*Voice Command*) dan memindai foto catatan/soal fisik (*Camera Scan* — dioptimalkan untuk kamera browser mobile) menjadi teks mentah tanpa mengetik ulang. | **ML Layer:** Web Speech API / Whisper (STT) & Tesseract.js (OCR) |
-| **CORE-05** | Actionable Task Card | Mengubah teks hasil suara, OCR, atau dokumen tugas menjadi kartu tugas terstruktur di kanvas yang memuat judul, tag mata kuliah, checklist sub-task yang dapat dicentang, dan deadline. | **LLM Layer:** Gemini API (Structured JSON Output) via Next.js API Route |
+| **CORE-05** | Actionable Task Card & Karsa AI Agent | Mengubah teks hasil suara, OCR, catatan kanvas, atau dokumen tugas menjadi *Actionable Task Card* (judul, tag mata kuliah, checklist sub-task, penugasan anggota, deadline WIB) sekaligus mendukung **Karsa AI Agent** untuk mengeksekusi mindmap berpanah & papan tugas **Board Kanban (`Kanvas \| Board`)** yang sinkron dua arah. | **LLM Layer:** Gemini Interactions API (Structured JSON Output) via Next.js API Route |
 | **CORE-06** | Auto-Resource Placement | Mencocokkan topik *Actionable Task Card* dengan dokumen materi yang telah diunggah pada ruang kerja terkait, lalu menempelkan kartu referensi lengkap dengan garis penghubung otomatis (*auto-connector*), ringkasan singkat, dan nomor halaman relevan. | **ML + LLM:** Gemini Embeddings + Prisma `JSONB` + Cosine Similarity (Next.js) + Gemini API |
 | **CORE-07** | Real-Time Collaboration | Kolaborasi kelompok melalui Share Link dengan *live cursor tracking* berlabel nama anggota serta sinkronisasi langsung yang dibatasi pada pembaruan teks dan coretan dasar untuk menjaga kestabilan latensi. | WebSockets (Socket.io di Docker VPS) + Auto-save Prisma/PostgreSQL |
 
@@ -99,11 +99,11 @@ SpaceKarsa menggunakan **PostgreSQL standar (tanpa ekstensi eksternal)** yang di
 
 | Model Prisma (Tabel) | Field Kunci Utama | Fungsi Penyimpanan |
 | :--- | :--- | :--- |
-| `User` (`users`) | `id (UUID)`, `email`, `name`, `avatarUrl`, `isGuest`, `createdAt` | Menyimpan identitas pengguna Google OAuth (terhubung dengan Auth.js Prisma Adapter) maupun sesi Guest/Demo. |
+| `User` (`users`) | `id (UUID)`, `email`, `passwordHash`, `name`, `avatarUrl`, `isGuest`, `createdAt` | Menyimpan identitas pengguna Google OAuth (PKCE), akun Email/Password, maupun sesi Guest/Demo. |
 | `Workspace` (`workspaces`) | `id (UUID)`, `ownerId (FK)`, `title`, `shareToken (@unique)`, `updatedAt` | Menyimpan metadata papan kanvas dan token unik untuk fitur Share Link kolaborasi. |
 | `WorkspaceMember` (`workspace_members`) | `workspaceId (FK)`, `userId (FK)`, `accessRole (creator/collaborator)`, `joinedAt` | Mengatur daftar mahasiswa yang tergabung di satu papan tanpa memerlukan panel Admin. |
-| `CanvasElement` (`canvas_elements`) | `id (UUID)`, `workspaceId (FK)`, `type (stroke/text/sticky/connector)`, `posX`, `posY`, `payload (Json)` | Menyimpan posisi dan data elemen visual kanvas secara fleksibel untuk kebutuhan auto-save dan reload. |
-| `TaskCard` (`task_cards`) | `id (UUID)`, `workspaceId (FK)`, `title`, `courseTag`, `subtasks (Json)`, `deadline`, `status`, `sourceType` | Menyimpan *Actionable Task Card* hasil ekstraksi Karsa AI (voice/OCR/drop) beserta status checklist. |
+| `CanvasElement` (`canvas_elements`) | `id (UUID)`, `workspaceId (FK)`, `type (stroke/text/sticky/connector/document)`, `posX`, `posY`, `payload (Json)` | Menyimpan posisi dan data elemen visual kanvas secara fleksibel untuk kebutuhan auto-save dan reload. |
+| `TaskCard` (`task_cards`) | `id (UUID)`, `workspaceId (FK)`, `title`, `courseTag`, `subtasks (Json)`, `deadline`, `status`, `sourceType`, `posX`, `posY` | Menyimpan *Actionable Task Card* (manual maupun hasil Karsa AI Agent/voice/OCR/drop) beserta status checklist, penugasan anggota, dan posisi di kanvas. |
 | `Document` (`documents`) | `id (UUID)`, `workspaceId (FK)`, `fileName`, `fileUrl`, `docType (task/material)`, `pageCount` | Mencatat file PDF/gambar yang dijatuhkan lewat *Smart Document Drop* pada ruang kerja. |
 | `DocumentChunk` (`document_chunks`) | `id (UUID)`, `documentId (FK, onDelete: Cascade)`, `pageNumber`, `contentText`, `embedding (Json)` | Menyimpan potongan teks materi kuliah beserta array numerik embedding (`JSONB`) untuk perhitungan *Cosine Similarity* di Next.js. |
 

@@ -1,12 +1,16 @@
-import { randomBytes } from "node:crypto";
-import { ForbiddenError, NotFoundError } from "@/lib/errors";
+import { randomBytes, randomUUID } from "node:crypto";
+import type { Prisma } from "@/generated/prisma/client";
+import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import { deleteStoredDirectory } from "@/lib/storage";
+import { buildCanvasTemplateElements } from "@/modules/canvas/canvas.templates";
 import {
   addWorkspaceCollaboratorIfAbsent,
   createWorkspaceWithCreator,
   deleteWorkspaceById,
   findWorkspaceByShareToken,
   findWorkspaceForMember,
+  listMembersByWorkspaceId,
+  listOwnedWorkspaceTitles,
   listWorkspacesForUser,
   updateWorkspaceTitle,
 } from "./workspaces.repository";
@@ -15,10 +19,224 @@ import {
   workspaceIdSchema,
   type CreateWorkspaceInput,
   type RenameWorkspaceInput,
+  type WorkspaceMemberSummary,
+  type WorkspacePreviewItem,
   type WorkspaceSummary,
 } from "./workspaces.schema";
 
 type WorkspaceRow = Awaited<ReturnType<typeof listWorkspacesForUser>>[number];
+
+const STICKY_PREVIEW_COLORS: Record<string, { fill: string; stroke: string }> = {
+  amber: { fill: "#fef3c7", stroke: "#fcd34d" },
+  emerald: { fill: "#d1fae5", stroke: "#6ee7b7" },
+  sky: { fill: "#e0f2fe", stroke: "#7dd3fc" },
+  rose: { fill: "#ffe4e6", stroke: "#fda4af" },
+  indigo: { fill: "#e0e7ff", stroke: "#a5b4fc" },
+};
+
+function buildWorkspacePreview(row: WorkspaceRow): WorkspacePreviewItem[] {
+  type RawBox = {
+    id: string;
+    variant: "sticky" | "text" | "document" | "task";
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+    fill: string;
+    stroke: string;
+  };
+  type RawLine = {
+    x1: number;
+    y1: number;
+    x2: number;
+    y2: number;
+    stroke: string;
+  };
+
+  const boxes: RawBox[] = [];
+  const boxById = new Map<string, RawBox>();
+
+  for (const el of row.canvasElements) {
+    const payload =
+      el.payload && typeof el.payload === "object"
+        ? (el.payload as Record<string, unknown>)
+        : {};
+
+    if (el.type === "sticky") {
+      const colorKey =
+        typeof payload.color === "string" ? payload.color : "amber";
+      const palette =
+        STICKY_PREVIEW_COLORS[colorKey] ??
+        (/^#[0-9a-fA-F]{6}$/.test(colorKey)
+          ? { fill: colorKey, stroke: "rgba(24, 24, 27, 0.22)" }
+          : STICKY_PREVIEW_COLORS.amber);
+      const w = typeof payload.width === "number" ? payload.width : 224;
+      const h = typeof payload.height === "number" ? payload.height : 184;
+      const box: RawBox = {
+        id: el.id,
+        variant: "sticky",
+        x: el.posX,
+        y: el.posY,
+        w,
+        h,
+        fill: palette.fill,
+        stroke: palette.stroke,
+      };
+      boxes.push(box);
+      boxById.set(el.id, box);
+    } else if (el.type === "text") {
+      const content = typeof payload.content === "string" ? payload.content : "";
+      const fontSize = typeof payload.fontSize === "number" ? payload.fontSize : 20;
+      const w = Math.min(540, Math.max(120, content.length * fontSize * 0.48));
+      const h = Math.max(24, fontSize * 1.4);
+      const bgHex =
+        typeof payload.backgroundColor === "string" &&
+        /^#[0-9a-fA-F]{6}$/.test(payload.backgroundColor)
+          ? payload.backgroundColor
+          : "#d4d4d8";
+      const box: RawBox = {
+        id: el.id,
+        variant: "text",
+        x: el.posX,
+        y: el.posY,
+        w,
+        h,
+        fill: bgHex,
+        stroke: "transparent",
+      };
+      boxes.push(box);
+      boxById.set(el.id, box);
+    } else if (el.type === "document") {
+      const box: RawBox = {
+        id: el.id,
+        variant: "document",
+        x: el.posX,
+        y: el.posY,
+        w: 272,
+        h: 160,
+        fill: "#ffffff",
+        stroke: "#cbd5e1",
+      };
+      boxes.push(box);
+      boxById.set(el.id, box);
+    }
+  }
+
+  for (const card of row.taskCards) {
+    const box: RawBox = {
+      id: card.id,
+      variant: "task",
+      x: card.posX,
+      y: card.posY,
+      w: 316,
+      h: 240,
+      fill: "#ffffff",
+      stroke: card.status === "done" ? "#10b981" : "#6366f1",
+    };
+    boxes.push(box);
+    boxById.set(card.id, box);
+  }
+
+  const lines: RawLine[] = [];
+  for (const el of row.canvasElements) {
+    if (el.type !== "connector") continue;
+    const payload =
+      el.payload && typeof el.payload === "object"
+        ? (el.payload as Record<string, unknown>)
+        : {};
+    const fromId =
+      typeof payload.fromElementId === "string" ? payload.fromElementId : null;
+    const toId =
+      typeof payload.toElementId === "string" ? payload.toElementId : null;
+    const stroke =
+      typeof payload.color === "string" ? payload.color : "#6366f1";
+
+    const fromBox = fromId ? boxById.get(fromId) : undefined;
+    const toBox = toId ? boxById.get(toId) : undefined;
+
+    if (fromBox && toBox) {
+      lines.push({
+        x1: fromBox.x + fromBox.w / 2,
+        y1: fromBox.y + fromBox.h / 2,
+        x2: toBox.x + toBox.w / 2,
+        y2: toBox.y + toBox.h / 2,
+        stroke,
+      });
+    } else if (
+      typeof payload.x1 === "number" &&
+      typeof payload.y1 === "number" &&
+      typeof payload.x2 === "number" &&
+      typeof payload.y2 === "number"
+    ) {
+      lines.push({
+        x1: payload.x1,
+        y1: payload.y1,
+        x2: payload.x2,
+        y2: payload.y2,
+        stroke,
+      });
+    }
+  }
+
+  if (boxes.length === 0 && lines.length === 0) {
+    return [];
+  }
+
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+
+  for (const b of boxes) {
+    if (b.x < minX) minX = b.x;
+    if (b.y < minY) minY = b.y;
+    if (b.x + b.w > maxX) maxX = b.x + b.w;
+    if (b.y + b.h > maxY) maxY = b.y + b.h;
+  }
+  for (const l of lines) {
+    minX = Math.min(minX, l.x1, l.x2);
+    minY = Math.min(minY, l.y1, l.y2);
+    maxX = Math.max(maxX, l.x1, l.x2);
+    maxY = Math.max(maxY, l.y1, l.y2);
+  }
+
+  const viewW = 240;
+  const viewH = 82;
+  const pad = 10;
+  const contentW = Math.max(120, maxX - minX);
+  const contentH = Math.max(80, maxY - minY);
+  const scale = Math.min((viewW - pad * 2) / contentW, (viewH - pad * 2) / contentH);
+  const offsetX = (viewW - contentW * scale) / 2 - minX * scale;
+  const offsetY = (viewH - contentH * scale) / 2 - minY * scale;
+
+  const result: WorkspacePreviewItem[] = [];
+
+  for (const l of lines) {
+    result.push({
+      kind: "line",
+      x1: Math.round((l.x1 * scale + offsetX) * 10) / 10,
+      y1: Math.round((l.y1 * scale + offsetY) * 10) / 10,
+      x2: Math.round((l.x2 * scale + offsetX) * 10) / 10,
+      y2: Math.round((l.y2 * scale + offsetY) * 10) / 10,
+      stroke: l.stroke,
+    });
+  }
+
+  for (const b of boxes) {
+    result.push({
+      kind: "box",
+      variant: b.variant,
+      x: Math.round((b.x * scale + offsetX) * 10) / 10,
+      y: Math.round((b.y * scale + offsetY) * 10) / 10,
+      w: Math.max(4, Math.round(b.w * scale * 10) / 10),
+      h: Math.max(3, Math.round(b.h * scale * 10) / 10),
+      fill: b.fill,
+      stroke: b.stroke,
+    });
+  }
+
+  return result;
+}
 
 function toWorkspaceSummary(row: WorkspaceRow): WorkspaceSummary {
   const membership = row.members[0];
@@ -32,6 +250,8 @@ function toWorkspaceSummary(row: WorkspaceRow): WorkspaceSummary {
     memberCount: row._count.members,
     taskCardCount: row._count.taskCards,
     documentCount: row._count.documents,
+    elementCount: row._count.canvasElements,
+    previewItems: buildWorkspacePreview(row),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -72,15 +292,153 @@ export async function getWorkspaceForUser(
   return toWorkspaceSummary(workspace);
 }
 
+export async function listWorkspaceMembersForUser(
+  workspaceId: string,
+  userId: string,
+): Promise<WorkspaceMemberSummary[]> {
+  const { workspace } = await assertWorkspaceAccess(workspaceId, userId);
+  const rows = await listMembersByWorkspaceId(workspace.id);
+  return rows.map((row) => ({
+    userId: row.userId,
+    name: row.user.name,
+    avatarUrl: row.user.avatarUrl,
+    accessRole: row.accessRole,
+  }));
+}
+
+function extractShareToken(rawInput: string): string {
+  const trimmed = rawInput.trim();
+  const match = trimmed.match(/\/join\/([A-Za-z0-9_-]+)/);
+  if (match?.[1]) {
+    return match[1];
+  }
+  if (/^[A-Za-z0-9_-]+$/.test(trimmed)) {
+    return trimmed;
+  }
+  throw new ValidationError(
+    "Format Share Link tidak dikenali. Tempel tautan /join/... atau kode token.",
+  );
+}
+
+function resolveUniqueWorkspaceTitle(
+  desiredTitle: string,
+  existingTitles: string[],
+): string {
+  const taken = new Set(existingTitles.map((t) => t.trim().toLowerCase()));
+  if (!taken.has(desiredTitle.toLowerCase())) {
+    return desiredTitle;
+  }
+
+  let suffix = 2;
+  while (suffix < 1000) {
+    const suffixText = ` (${suffix})`;
+    const maxBaseLen = Math.max(1, 100 - suffixText.length);
+    const candidate = `${desiredTitle.slice(0, maxBaseLen)}${suffixText}`;
+    if (!taken.has(candidate.toLowerCase())) {
+      return candidate;
+    }
+    suffix += 1;
+  }
+
+  return desiredTitle;
+}
+
 export async function createWorkspace(
   userId: string,
   input: CreateWorkspaceInput,
 ): Promise<WorkspaceSummary> {
+  const existingRows = await listOwnedWorkspaceTitles(userId);
+  const uniqueTitle = resolveUniqueWorkspaceTitle(
+    input.title,
+    existingRows.map((row) => row.title),
+  );
+  const starterElements = buildCanvasTemplateElements(input.template).map(
+    (item) => ({
+      ...(item.id ? { id: item.id } : {}),
+      type: item.type,
+      posX: item.posX,
+      posY: item.posY,
+      payload: item.payload as Prisma.InputJsonValue,
+    }),
+  );
   const created = await createWorkspaceWithCreator({
     ownerId: userId,
-    title: input.title,
+    title: uniqueTitle,
     shareToken: generateShareToken(),
+    starterElements,
   });
+  return toWorkspaceSummary(created);
+}
+
+export async function createGuestDemoWorkspace(
+  userId: string,
+  userName: string,
+): Promise<WorkspaceSummary> {
+  const starterElements = buildCanvasTemplateElements(
+    "group_task",
+    80,
+    64,
+  ).map((item) => ({
+    ...(item.id ? { id: item.id } : {}),
+    type: item.type,
+    posX: item.posX,
+    posY: item.posY,
+    payload: item.payload as Prisma.InputJsonValue,
+  }));
+
+  const demoDeadline = new Date();
+  demoDeadline.setDate(demoDeadline.getDate() + 2);
+  demoDeadline.setHours(23, 59, 0, 0);
+
+  const demoSubtasks = [
+    {
+      id: randomUUID(),
+      text: "Analisis kebutuhan skalabilitas Managed DBaaS vs Self-Managed",
+      done: true,
+      assigneeName: userName,
+    },
+    {
+      id: randomUUID(),
+      text: "Buat diagram arsitektur replikasi PostgreSQL di kanvas",
+      done: true,
+      assigneeName: userName,
+    },
+    {
+      id: randomUUID(),
+      text: "Drop slide PDF materi kuliah ke kanvas sebagai referensi tim",
+      done: false,
+    },
+    {
+      id: randomUUID(),
+      text: "Susun 5 slide ringkasan perbandingan biaya & latensi",
+      done: false,
+    },
+    {
+      id: randomUUID(),
+      text: "Bagikan Share Link ke anggota kelompok untuk review akhir",
+      done: false,
+    },
+  ];
+
+  const created = await createWorkspaceWithCreator({
+    ownerId: userId,
+    title: "Demo SpaceKarsa — Cloud Computing",
+    shareToken: generateShareToken(),
+    starterElements,
+    starterTaskCards: [
+      {
+        title: "Tugas Kelompok: Arsitektur Database di Cloud",
+        courseTag: "Cloud Computing",
+        subtasks: demoSubtasks as Prisma.InputJsonValue,
+        deadline: demoDeadline,
+        status: "in_progress",
+        sourceType: "drop",
+        posX: 1020,
+        posY: 160,
+      },
+    ],
+  });
+
   return toWorkspaceSummary(created);
 }
 
@@ -145,4 +503,12 @@ export async function joinWorkspaceByShareToken(
     workspaceId: workspace.id,
     title: workspace.title,
   };
+}
+
+export async function joinWorkspaceByLinkOrToken(
+  linkOrToken: string,
+  userId: string,
+): Promise<{ workspaceId: string; title: string }> {
+  const token = extractShareToken(linkOrToken);
+  return joinWorkspaceByShareToken(token, userId);
 }

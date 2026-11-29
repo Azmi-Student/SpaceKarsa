@@ -109,7 +109,7 @@ async function AdaptiveNavActions() {
 
 export default function HomePage() {
   return (
-    <div className="flex min-h-screen flex-1 flex-col bg-white text-zinc-900">
+    <div className="flex min-h-dvh flex-1 flex-col bg-white text-zinc-900">
       {/* Top Navigation */}
       <header className="sticky top-0 z-30 border-b border-zinc-200/80 bg-white/95 backdrop-blur-xs">
         <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-4 sm:px-6">
@@ -147,7 +147,7 @@ export default function HomePage() {
       <main className="flex-1">
         {/* Hero Section */}
         <section className="mx-auto w-full max-w-6xl px-4 pt-16 pb-24 sm:px-6 sm:pt-32 sm:pb-36">
-          <div className="mx-auto max-w-3xl text-center">
+          <div className="animate-fade-up mx-auto max-w-3xl text-center">
             <h1 className="text-balance text-3xl font-semibold tracking-tight text-zinc-900 sm:text-5xl sm:leading-[1.1]">
               Satu kanvas belajar untuk tugas, catatan, dan kerja kelompok
               mahasiswa.
@@ -175,7 +175,7 @@ export default function HomePage() {
           </div>
 
           {/* Product Preview */}
-          <div className="mt-20 sm:mt-24">
+          <div className="animate-fade-up-delay mt-20 sm:mt-24">
             <CanvasPreview />
           </div>
         </section>

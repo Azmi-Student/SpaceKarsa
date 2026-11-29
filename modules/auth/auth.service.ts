@@ -10,6 +10,7 @@ import {
 import { getServerEnv } from "@/lib/env";
 import { ConflictError, UnauthorizedError } from "@/lib/errors";
 import { hashPassword, verifyPassword } from "@/lib/password";
+import { createGuestDemoWorkspace } from "@/modules/workspaces/workspaces.service";
 import {
   createEmailUser,
   createGuestUser,
@@ -90,6 +91,12 @@ export async function loginWithEmail(input: LoginInput) {
 export async function loginAsGuest(input: GuestLoginInput) {
   const displayName = input.name ?? generateGuestDisplayName();
   const user = await createGuestUser(displayName);
+
+  const safeCallback = sanitizeCallbackUrl(input.callbackUrl);
+  if (!safeCallback.startsWith("/join/")) {
+    await createGuestDemoWorkspace(user.id, user.name);
+  }
+
   return establishUserSession(user, input.callbackUrl);
 }
 

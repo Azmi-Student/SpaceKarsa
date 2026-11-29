@@ -1,27 +1,46 @@
 "use client";
 
 import {
+  ArrowUpDown,
   BookOpen,
+  Check,
+  CheckSquare,
+  ClipboardCheck,
   FilePlus2,
   FolderKanban,
+  GitBranch,
   LayoutGrid,
+  Link2,
   Plus,
   Search,
+  Trash2,
   Users,
   X,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useMemo, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import { BrandMark } from "@/components/ui/BrandMark";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { getUserInitials } from "@/lib/format";
 import type { SessionUser } from "@/modules/auth/auth.schema";
 import { LogoutButton } from "@/modules/auth/components/LogoutButton";
-import type { WorkspaceSummary } from "../workspaces.schema";
+import { CANVAS_TEMPLATE_LIST } from "@/modules/canvas/canvas.templates";
+import type {
+  WorkspaceSummary,
+  WorkspaceTemplate,
+} from "../workspaces.schema";
 import { WorkspaceCard } from "./WorkspaceCard";
 
 type WorkspaceFilter = "all" | "owned" | "shared";
+type WorkspaceSort = "updated" | "title" | "oldest";
 
 interface DashboardShellProps {
   user: SessionUser;
@@ -38,26 +57,45 @@ interface WorkspaceApiResponse {
   };
 }
 
-const STARTER_TEMPLATES = [
-  {
-    title: "Kanvas Kosong",
-    defaultName: "Untitled Canvas",
-    description: "Mulai dari ruang kosong untuk coretan bebas dan sticky note.",
-    icon: FilePlus2,
-  },
-  {
-    title: "Tugas Kelompok",
-    defaultName: "Diskusi Tugas Kelompok",
-    description: "Susun pembagian sub-task dan bagikan Share Link ke tim.",
-    icon: Users,
-  },
-  {
-    title: "Catatan & Materi Kuliah",
-    defaultName: "Catatan Kuliah",
-    description: "Drop slide PDF untuk jadi referensi materi dan latihan soal.",
-    icon: BookOpen,
-  },
-] as const;
+interface WorkspacesListApiResponse {
+  ok: boolean;
+  data?: {
+    workspaces?: WorkspaceSummary[];
+  };
+}
+
+async function fetchWorkspaceSummaries(): Promise<WorkspaceSummary[] | null> {
+  const response = await fetch("/api/workspaces", { cache: "no-store" });
+  if (!response.ok) return null;
+  const body = (await response.json()) as WorkspacesListApiResponse;
+  return body.ok && Array.isArray(body.data?.workspaces)
+    ? body.data.workspaces
+    : null;
+}
+
+interface JoinApiResponse {
+  ok: boolean;
+  data?: {
+    workspaceId: string;
+    title: string;
+  };
+  error?: {
+    message?: string;
+  };
+}
+
+const TEMPLATE_ICONS: Record<WorkspaceTemplate, typeof FilePlus2> = {
+  blank: FilePlus2,
+  group_task: Users,
+  lecture_notes: BookOpen,
+  mindmap: GitBranch,
+  exam_prep: ClipboardCheck,
+};
+
+const STARTER_TEMPLATES = CANVAS_TEMPLATE_LIST.map((item) => ({
+  ...item,
+  icon: TEMPLATE_ICONS[item.id],
+}));
 
 export function DashboardShell({
   user,
@@ -66,12 +104,112 @@ export function DashboardShell({
   const router = useRouter();
   const [workspaces, setWorkspaces] =
     useState<WorkspaceSummary[]>(initialWorkspaces);
+  const isFetchingWorkspacesRef = useRef(false);
+  const lastFetchedAtRef = useRef(0);
+
+  const refreshWorkspaces = useCallback(async (force = false) => {
+    if (isFetchingWorkspacesRef.current) return;
+    const now = Date.now();
+    if (!force && now - lastFetchedAtRef.current < 2000) return;
+
+    isFetchingWorkspacesRef.current = true;
+    try {
+      const nextWorkspaces = await fetchWorkspaceSummaries();
+      if (nextWorkspaces) {
+        setWorkspaces(nextWorkspaces);
+        lastFetchedAtRef.current = Date.now();
+      }
+    } catch {
+      // Keep current dashboard list if network is temporarily unavailable
+    } finally {
+      isFetchingWorkspacesRef.current = false;
+    }
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function fetchOnMount() {
+      if (isFetchingWorkspacesRef.current) return;
+      isFetchingWorkspacesRef.current = true;
+      try {
+        const nextWorkspaces = await fetchWorkspaceSummaries();
+        if (!cancelled && nextWorkspaces) {
+          setWorkspaces(nextWorkspaces);
+          lastFetchedAtRef.current = Date.now();
+        }
+      } catch {
+        // Keep SSR workspace list if network is temporarily unavailable
+      } finally {
+        isFetchingWorkspacesRef.current = false;
+      }
+    }
+
+    void fetchOnMount();
+
+    const handleFocus = () => {
+      void refreshWorkspaces();
+    };
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        void refreshWorkspaces();
+      }
+    };
+
+    window.addEventListener("focus", handleFocus);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        void refreshWorkspaces();
+      }
+    }, 15_000);
+
+    return () => {
+      cancelled = true;
+      window.removeEventListener("focus", handleFocus);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      window.clearInterval(intervalId);
+    };
+  }, [refreshWorkspaces]);
+
+  function handleSelectFilter(filter: WorkspaceFilter) {
+    setActiveFilter(filter);
+    void refreshWorkspaces();
+  }
   const [activeFilter, setActiveFilter] = useState<WorkspaceFilter>("all");
+  const [sortBy, setSortBy] = useState<WorkspaceSort>("updated");
   const [searchQuery, setSearchQuery] = useState("");
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [newTitle, setNewTitle] = useState("");
+  const [selectedTemplate, setSelectedTemplate] =
+    useState<WorkspaceTemplate>("blank");
+  const [isJoinModalOpen, setIsJoinModalOpen] = useState(false);
+  const [joinLinkInput, setJoinLinkInput] = useState("");
+  const [joinError, setJoinError] = useState<string | null>(null);
+  const [isJoining, setIsJoining] = useState(false);
+  const [isSelectionMode, setIsSelectionMode] = useState(false);
+  const [selectedWorkspaceIds, setSelectedWorkspaceIds] = useState<string[]>(
+    [],
+  );
+  const [pendingDeleteTargets, setPendingDeleteTargets] = useState<
+    WorkspaceSummary[] | null
+  >(null);
+  const [isDeletingWorkspaces, setIsDeletingWorkspaces] = useState(false);
   const [creatingLabel, setCreatingLabel] = useState<string | null>(null);
+  const [isLeavingGuest, setIsLeavingGuest] = useState(false);
   const [bannerError, setBannerError] = useState<string | null>(null);
+
+  async function handleSwitchFromGuest() {
+    setIsLeavingGuest(true);
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+      window.location.assign(
+        new URL("/login?mode=register", window.location.origin).toString(),
+      );
+    } finally {
+      setIsLeavingGuest(false);
+    }
+  }
 
   const isCreating = creatingLabel !== null;
 
@@ -83,7 +221,7 @@ export function DashboardShell({
 
   const filteredWorkspaces = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return workspaces.filter((workspace) => {
+    const filtered = workspaces.filter((workspace) => {
       if (activeFilter === "owned" && workspace.accessRole !== "creator") {
         return false;
       }
@@ -95,9 +233,25 @@ export function DashboardShell({
       }
       return true;
     });
-  }, [workspaces, activeFilter, searchQuery]);
 
-  async function createAndOpenWorkspace(title: string, label: string) {
+    return [...filtered].sort((a, b) => {
+      if (sortBy === "title") {
+        return a.title.localeCompare(b.title, "id");
+      }
+      if (sortBy === "oldest") {
+        return (
+          new Date(a.updatedAt).getTime() - new Date(b.updatedAt).getTime()
+        );
+      }
+      return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
+    });
+  }, [workspaces, activeFilter, searchQuery, sortBy]);
+
+  async function createAndOpenWorkspace(
+    title: string,
+    template: WorkspaceTemplate,
+    label: string,
+  ) {
     setCreatingLabel(label);
     setBannerError(null);
 
@@ -107,6 +261,7 @@ export function DashboardShell({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           title: title.trim() || "Untitled Canvas",
+          template,
         }),
       });
       const body = (await response.json()) as WorkspaceApiResponse;
@@ -119,6 +274,7 @@ export function DashboardShell({
       const createdWorkspace = body.data.workspace;
       setWorkspaces((prev) => [createdWorkspace, ...prev]);
       setNewTitle("");
+      setSelectedTemplate("blank");
       setIsCreateModalOpen(false);
       router.push(`/workspace/${createdWorkspace.id}`);
     } catch {
@@ -130,7 +286,151 @@ export function DashboardShell({
 
   async function handleCreateFormSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    await createAndOpenWorkspace(newTitle, "modal");
+    const fallbackName =
+      STARTER_TEMPLATES.find((t) => t.id === selectedTemplate)?.defaultName ??
+      "Untitled Canvas";
+    await createAndOpenWorkspace(
+      newTitle.trim() || fallbackName,
+      selectedTemplate,
+      "modal",
+    );
+  }
+
+  const deletableVisibleIds = useMemo(
+    () =>
+      filteredWorkspaces
+        .filter((workspace) => workspace.accessRole === "creator")
+        .map((workspace) => workspace.id),
+    [filteredWorkspaces],
+  );
+
+  const selectedIdSet = useMemo(
+    () => new Set(selectedWorkspaceIds),
+    [selectedWorkspaceIds],
+  );
+
+  const allVisibleSelected =
+    deletableVisibleIds.length > 0 &&
+    deletableVisibleIds.every((id) => selectedIdSet.has(id));
+
+  function toggleSelectionMode() {
+    setIsSelectionMode((prev) => !prev);
+    setSelectedWorkspaceIds([]);
+  }
+
+  function handleToggleSelectWorkspace(id: string) {
+    setSelectedWorkspaceIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+    );
+  }
+
+  function handleToggleSelectAllVisible() {
+    if (allVisibleSelected) {
+      setSelectedWorkspaceIds([]);
+    } else {
+      setSelectedWorkspaceIds(deletableVisibleIds);
+    }
+  }
+
+  function openBulkDeletePopup() {
+    const targets = workspaces.filter((w) => selectedIdSet.has(w.id));
+    if (targets.length === 0) return;
+    setPendingDeleteTargets(targets);
+  }
+
+  async function handleConfirmDeletePopup() {
+    if (
+      !pendingDeleteTargets ||
+      pendingDeleteTargets.length === 0 ||
+      isDeletingWorkspaces
+    ) {
+      return;
+    }
+
+    setIsDeletingWorkspaces(true);
+    setBannerError(null);
+
+    try {
+      const results = await Promise.allSettled(
+        pendingDeleteTargets.map(async (target) => {
+          const response = await fetch(`/api/workspaces/${target.id}`, {
+            method: "DELETE",
+          });
+          if (!response.ok) {
+            throw new Error(target.id);
+          }
+          return target.id;
+        }),
+      );
+
+      const deletedIds = new Set<string>();
+      let failedCount = 0;
+
+      for (const result of results) {
+        if (result.status === "fulfilled") {
+          deletedIds.add(result.value);
+        } else {
+          failedCount += 1;
+        }
+      }
+
+      if (deletedIds.size > 0) {
+        setWorkspaces((prev) => prev.filter((item) => !deletedIds.has(item.id)));
+        setSelectedWorkspaceIds((prev) =>
+          prev.filter((id) => !deletedIds.has(id)),
+        );
+      }
+
+      if (failedCount > 0) {
+        setBannerError(
+          failedCount === 1
+            ? "Gagal menghapus kanvas. Silakan coba lagi."
+            : `${failedCount} kanvas gagal dihapus. Silakan coba lagi.`,
+        );
+      }
+
+      setPendingDeleteTargets(null);
+      if (isSelectionMode) {
+        setIsSelectionMode(false);
+        setSelectedWorkspaceIds([]);
+      }
+    } finally {
+      setIsDeletingWorkspaces(false);
+    }
+  }
+
+  async function handleJoinFormSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const trimmed = joinLinkInput.trim();
+    if (!trimmed) return;
+
+    setIsJoining(true);
+    setJoinError(null);
+
+    try {
+      const response = await fetch("/api/workspaces/join", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ linkOrToken: trimmed }),
+      });
+      const body = (await response.json()) as JoinApiResponse;
+
+      if (!response.ok || !body.ok || !body.data?.workspaceId) {
+        setJoinError(
+          body.error?.message ?? "Share Link tidak valid atau tidak ditemukan.",
+        );
+        return;
+      }
+
+      setJoinLinkInput("");
+      setIsJoinModalOpen(false);
+      router.push(`/workspace/${body.data.workspaceId}`);
+      router.refresh();
+    } catch {
+      setJoinError("Koneksi bermasalah saat bergabung ke kanvas.");
+    } finally {
+      setIsJoining(false);
+    }
   }
 
   async function handleRenameWorkspace(id: string, title: string) {
@@ -151,21 +451,6 @@ export function DashboardShell({
     setWorkspaces((prev) =>
       prev.map((item) => (item.id === id ? updated : item)),
     );
-  }
-
-  async function handleDeleteWorkspace(id: string) {
-    setBannerError(null);
-    const response = await fetch(`/api/workspaces/${id}`, {
-      method: "DELETE",
-    });
-    const body = (await response.json()) as WorkspaceApiResponse;
-
-    if (!response.ok || !body.ok) {
-      setBannerError(body.error?.message ?? "Gagal menghapus kanvas.");
-      return;
-    }
-
-    setWorkspaces((prev) => prev.filter((item) => item.id !== id));
   }
 
   const navItems: Array<{
@@ -223,7 +508,7 @@ export function DashboardShell({
                     <button
                       key={item.id}
                       type="button"
-                      onClick={() => setActiveFilter(item.id)}
+                      onClick={() => handleSelectFilter(item.id)}
                       className={`flex w-full cursor-pointer items-center justify-between rounded-lg px-2.5 py-2 text-sm transition-colors ${
                         isActive
                           ? "bg-white font-medium text-zinc-900 shadow-2xs ring-1 ring-zinc-200/80"
@@ -324,8 +609,8 @@ export function DashboardShell({
             </span>
           </div>
 
-          <div className="flex w-full items-center gap-2.5 sm:w-auto">
-            <div className="relative flex-1 sm:w-64">
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+            <div className="relative min-w-[160px] flex-1 sm:w-56 sm:flex-none">
               <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-zinc-400" />
               <input
                 type="search"
@@ -335,6 +620,49 @@ export function DashboardShell({
                 className="h-10 w-full rounded-lg border border-zinc-200 bg-zinc-50/70 pr-3 pl-9 text-sm text-zinc-900 placeholder:text-zinc-400 transition-colors focus:border-indigo-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-600/15 lg:h-9"
               />
             </div>
+
+            <div className="relative shrink-0">
+              <ArrowUpDown className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400" />
+              <select
+                value={sortBy}
+                onChange={(event) =>
+                  setSortBy(event.target.value as WorkspaceSort)
+                }
+                aria-label="Urutkan kanvas"
+                className="h-10 cursor-pointer rounded-lg border border-zinc-200 bg-white pr-2.5 pl-8 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-50 focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-600/15 lg:h-9"
+              >
+                <option value="updated">Terbaru</option>
+                <option value="title">Nama A–Z</option>
+                <option value="oldest">Terlama</option>
+              </select>
+            </div>
+
+            {counts.owned > 0 && (
+              <Button
+                variant={isSelectionMode ? "primary" : "secondary"}
+                size="sm"
+                onClick={toggleSelectionMode}
+                disabled={isCreating || isDeletingWorkspaces}
+                className="h-10 shrink-0 px-3 lg:h-9"
+              >
+                <CheckSquare className="h-4 w-4" />
+                <span>{isSelectionMode ? "Selesai" : "Pilih"}</span>
+              </Button>
+            )}
+
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                setJoinError(null);
+                setIsJoinModalOpen(true);
+              }}
+              disabled={isCreating || isDeletingWorkspaces}
+              className="h-10 shrink-0 px-3 lg:h-9"
+            >
+              <Link2 className="h-4 w-4" />
+              <span>Gabung</span>
+            </Button>
 
             <Button
               variant="primary"
@@ -349,7 +677,29 @@ export function DashboardShell({
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-24 sm:px-6 lg:px-8 lg:py-8">
+        <main className="animate-fade-up mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-24 sm:px-6 lg:px-8 lg:py-8">
+          {user.isGuest && (
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-200/90 bg-zinc-50/90 px-4 py-3 text-xs text-zinc-600">
+              <p className="leading-relaxed">
+                <span className="font-semibold text-zinc-900">
+                  Mode Demo (Guest)
+                </span>{" "}
+                — kami sudah menyiapkan 1 kanvas contoh siap pakai. Daftar
+                gratis atau masuk dengan Google untuk menyimpan ruang belajar
+                permanen.
+              </p>
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={isLeavingGuest}
+                onClick={() => void handleSwitchFromGuest()}
+                className="h-8 shrink-0 px-3"
+              >
+                {isLeavingGuest ? "Mengalihkan..." : "Daftar / Masuk"}
+              </Button>
+            </div>
+          )}
+
           {bannerError && (
             <div
               role="alert"
@@ -364,6 +714,55 @@ export function DashboardShell({
               >
                 <X className="h-4 w-4" />
               </button>
+            </div>
+          )}
+
+          {isSelectionMode && deletableVisibleIds.length > 0 && (
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-indigo-200/90 bg-indigo-50/50 px-4 py-2.5 text-sm">
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={handleToggleSelectAllVisible}
+                  disabled={isDeletingWorkspaces}
+                  className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-zinc-800 hover:text-indigo-700"
+                >
+                  <span
+                    className={`flex h-4 w-4 items-center justify-center rounded border transition-colors ${
+                      allVisibleSelected
+                        ? "border-indigo-600 bg-indigo-600 text-white"
+                        : "border-zinc-300 bg-white"
+                    }`}
+                  >
+                    {allVisibleSelected && <Check className="h-3 w-3" />}
+                  </span>
+                  <span>
+                    {allVisibleSelected
+                      ? "Batalkan semua"
+                      : `Pilih semua (${deletableVisibleIds.length})`}
+                  </span>
+                </button>
+                <span className="text-xs tabular-nums text-zinc-500">
+                  {selectedWorkspaceIds.length} dipilih
+                </span>
+              </div>
+
+              <Button
+                variant="danger"
+                size="sm"
+                disabled={
+                  selectedWorkspaceIds.length === 0 || isDeletingWorkspaces
+                }
+                onClick={openBulkDeletePopup}
+                className="h-8 px-3"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                <span>
+                  Hapus Terpilih
+                  {selectedWorkspaceIds.length > 0
+                    ? ` (${selectedWorkspaceIds.length})`
+                    : ""}
+                </span>
+              </Button>
             </div>
           )}
 
@@ -393,9 +792,21 @@ export function DashboardShell({
                     Belum ada kanvas bersama
                   </p>
                   <p className="mt-1.5 text-sm text-zinc-500">
-                    Buka Share Link dari teman kelompokmu untuk langsung
+                    Tempel Share Link dari teman kelompokmu untuk langsung
                     bergabung ke papan mereka.
                   </p>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      setJoinError(null);
+                      setIsJoinModalOpen(true);
+                    }}
+                    className="mt-4"
+                  >
+                    <Link2 className="h-4 w-4" />
+                    <span>Gabung via Share Link</span>
+                  </Button>
                 </div>
               ) : (
                 <div className="space-y-8">
@@ -418,12 +829,13 @@ export function DashboardShell({
                       const isThisLoading = creatingLabel === template.title;
                       return (
                         <button
-                          key={template.title}
+                          key={template.id}
                           type="button"
                           disabled={isCreating}
                           onClick={() =>
                             createAndOpenWorkspace(
                               template.defaultName,
+                              template.id,
                               template.title,
                             )
                           }
@@ -446,15 +858,65 @@ export function DashboardShell({
               )}
             </section>
           ) : (
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-              {filteredWorkspaces.map((workspace) => (
-                <WorkspaceCard
-                  key={workspace.id}
-                  workspace={workspace}
-                  onRename={handleRenameWorkspace}
-                  onDelete={handleDeleteWorkspace}
-                />
-              ))}
+            <div className="space-y-6">
+              {/* Compact Quick-Start Template Strip (visible when browsing own/all canvases) */}
+              {!isSelectionMode &&
+                !searchQuery.trim() &&
+                activeFilter !== "shared" && (
+                  <section
+                    aria-label="Buat cepat dari template"
+                    className="space-y-2.5"
+                  >
+                    <div className="flex items-center justify-between">
+                      <h2 className="text-xs font-medium text-zinc-500">
+                        Mulai cepat dari template
+                      </h2>
+                    </div>
+                    <div className="flex items-center gap-2 overflow-x-auto pb-1">
+                      {STARTER_TEMPLATES.map((template) => {
+                        const Icon = template.icon;
+                        const isThisLoading =
+                          creatingLabel === `quick-${template.id}`;
+                        return (
+                          <button
+                            key={template.id}
+                            type="button"
+                            disabled={isCreating}
+                            onClick={() =>
+                              createAndOpenWorkspace(
+                                template.defaultName,
+                                template.id,
+                                `quick-${template.id}`,
+                              )
+                            }
+                            className="group inline-flex h-10 shrink-0 cursor-pointer items-center gap-2 rounded-xl border border-zinc-200/90 bg-white px-3.5 text-xs font-medium text-zinc-700 transition-colors hover:border-indigo-300 hover:bg-indigo-50/40 hover:text-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
+                          >
+                            <Icon className="h-3.5 w-3.5 text-zinc-400 transition-colors group-hover:text-indigo-600" />
+                            <span>
+                              {isThisLoading ? "Membuat..." : template.title}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </section>
+                )}
+
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+                {filteredWorkspaces.map((workspace) => (
+                  <WorkspaceCard
+                    key={workspace.id}
+                    workspace={workspace}
+                    selectionMode={isSelectionMode}
+                    isSelected={selectedIdSet.has(workspace.id)}
+                    onToggleSelect={handleToggleSelectWorkspace}
+                    onRename={handleRenameWorkspace}
+                    onRequestDelete={(target) =>
+                      setPendingDeleteTargets([target])
+                    }
+                  />
+                ))}
+              </div>
             </div>
           )}
         </main>
@@ -473,7 +935,7 @@ export function DashboardShell({
               <button
                 key={item.id}
                 type="button"
-                onClick={() => setActiveFilter(item.id)}
+                onClick={() => handleSelectFilter(item.id)}
                 aria-current={isActive ? "page" : undefined}
                 className={`flex min-h-[44px] cursor-pointer flex-col items-center justify-center gap-1 rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600/30 ${
                   isActive
@@ -506,8 +968,8 @@ export function DashboardShell({
 
       {/* Create Workspace Modal */}
       {isCreateModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-900/35 p-4 backdrop-blur-[1px]">
-          <div className="w-full max-w-md rounded-2xl border border-zinc-200 bg-white p-6 shadow-lg">
+        <div className="animate-backdrop-in fixed inset-0 z-50 flex items-center justify-center bg-zinc-900/35 p-4 backdrop-blur-[1px]">
+          <div className="animate-modal-in w-full max-w-md rounded-2xl border border-zinc-200 bg-white p-6 shadow-lg">
             <div className="flex items-center justify-between">
               <h2 className="text-base font-semibold text-zinc-900">
                 Buat Kanvas Baru
@@ -541,6 +1003,40 @@ export function DashboardShell({
                 disabled={isCreating}
               />
 
+              <div className="space-y-1.5">
+                <span className="block text-xs font-medium text-zinc-700">
+                  Template awal
+                </span>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {STARTER_TEMPLATES.map((template) => {
+                    const Icon = template.icon;
+                    const isSelected = selectedTemplate === template.id;
+                    return (
+                      <button
+                        key={template.id}
+                        type="button"
+                        disabled={isCreating}
+                        onClick={() => setSelectedTemplate(template.id)}
+                        className={`flex cursor-pointer flex-col items-start rounded-xl border p-2.5 text-left transition-colors ${
+                          isSelected
+                            ? "border-indigo-600 bg-indigo-50/50 text-indigo-900"
+                            : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
+                        }`}
+                      >
+                        <Icon
+                          className={`h-4 w-4 ${
+                            isSelected ? "text-indigo-600" : "text-zinc-400"
+                          }`}
+                        />
+                        <span className="mt-2 text-xs leading-tight font-medium">
+                          {template.title}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
               <div className="flex items-center justify-end gap-2 pt-1">
                 <Button
                   variant="secondary"
@@ -562,6 +1058,162 @@ export function DashboardShell({
                 </Button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Join Workspace Modal */}
+      {isJoinModalOpen && (
+        <div className="animate-backdrop-in fixed inset-0 z-50 flex items-center justify-center bg-zinc-900/35 p-4 backdrop-blur-[1px]">
+          <div className="animate-modal-in w-full max-w-md rounded-2xl border border-zinc-200 bg-white p-6 shadow-lg">
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-semibold text-zinc-900">
+                Gabung ke Kanvas Tim
+              </h2>
+              <button
+                type="button"
+                onClick={() => setIsJoinModalOpen(false)}
+                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
+                aria-label="Tutup modal gabung"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <p className="mt-1 text-sm text-zinc-500">
+              Tempel Share Link atau kode token yang dibagikan teman kelompokmu.
+            </p>
+
+            <form
+              onSubmit={handleJoinFormSubmit}
+              className="mt-5 space-y-4"
+            >
+              <Input
+                id="join-workspace-link"
+                label="Share Link atau kode token"
+                type="text"
+                autoFocus
+                required
+                value={joinLinkInput}
+                onChange={(event) => {
+                  setJoinLinkInput(event.target.value);
+                  if (joinError) setJoinError(null);
+                }}
+                placeholder="Contoh: http://localhost:3000/join/abc123..."
+                disabled={isJoining}
+              />
+
+              {joinError && (
+                <p
+                  role="alert"
+                  className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700"
+                >
+                  {joinError}
+                </p>
+              )}
+
+              <div className="flex items-center justify-end gap-2 pt-1">
+                <Button
+                  variant="secondary"
+                  size="md"
+                  disabled={isJoining}
+                  onClick={() => setIsJoinModalOpen(false)}
+                >
+                  Batal
+                </Button>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="md"
+                  disabled={isJoining || !joinLinkInput.trim()}
+                >
+                  {isJoining ? "Bergabung..." : "Gabung & Buka"}
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Workspace Confirmation Popup (Single & Bulk) */}
+      {pendingDeleteTargets && pendingDeleteTargets.length > 0 && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-workspace-dialog-title"
+          className="animate-backdrop-in fixed inset-0 z-50 flex items-center justify-center bg-zinc-900/35 p-4 backdrop-blur-[1px]"
+        >
+          <div className="animate-modal-in w-full max-w-md rounded-2xl border border-zinc-200 bg-white p-6 shadow-lg">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-start gap-3">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-50 text-red-600">
+                  <Trash2 className="h-5 w-5" />
+                </span>
+                <div>
+                  <h2
+                    id="delete-workspace-dialog-title"
+                    className="text-base font-semibold text-zinc-900"
+                  >
+                    {pendingDeleteTargets.length === 1
+                      ? "Hapus kanvas ini?"
+                      : `Hapus ${pendingDeleteTargets.length} kanvas terpilih?`}
+                  </h2>
+                  <p className="mt-1 text-sm leading-relaxed text-zinc-500">
+                    {pendingDeleteTargets.length === 1 ? (
+                      <>
+                        Kanvas{" "}
+                        <span className="font-medium text-zinc-800">
+                          &ldquo;{pendingDeleteTargets[0].title}&rdquo;
+                        </span>{" "}
+                        beserta seluruh catatan, dokumen PDF, dan kartu tugas di
+                        dalamnya akan dihapus permanen.
+                      </>
+                    ) : (
+                      <>
+                        Seluruh catatan, dokumen PDF, dan kartu tugas di dalam{" "}
+                        <span className="font-medium text-zinc-800">
+                          {pendingDeleteTargets.length} kanvas
+                        </span>{" "}
+                        tersebut akan dihapus permanen dan tidak bisa
+                        dikembalikan.
+                      </>
+                    )}
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                disabled={isDeletingWorkspaces}
+                onClick={() => setPendingDeleteTargets(null)}
+                className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 disabled:opacity-50"
+                aria-label="Tutup konfirmasi hapus"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-6 flex items-center justify-end gap-2">
+              <Button
+                variant="secondary"
+                size="md"
+                disabled={isDeletingWorkspaces}
+                onClick={() => setPendingDeleteTargets(null)}
+              >
+                Batal
+              </Button>
+              <Button
+                variant="danger"
+                size="md"
+                disabled={isDeletingWorkspaces}
+                onClick={() => void handleConfirmDeletePopup()}
+              >
+                {isDeletingWorkspaces
+                  ? "Menghapus..."
+                  : pendingDeleteTargets.length === 1
+                    ? "Ya, Hapus Kanvas"
+                    : `Ya, Hapus (${pendingDeleteTargets.length})`}
+              </Button>
+            </div>
           </div>
         </div>
       )}

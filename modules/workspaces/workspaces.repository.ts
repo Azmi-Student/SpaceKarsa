@@ -1,3 +1,9 @@
+import type {
+  CanvasElementType,
+  Prisma,
+  TaskSourceType,
+  TaskStatus,
+} from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 
 function buildWorkspaceSummarySelect(userId: string) {
@@ -24,6 +30,26 @@ function buildWorkspaceSummarySelect(userId: string) {
         members: true,
         taskCards: true,
         documents: true,
+        canvasElements: true,
+      },
+    },
+    canvasElements: {
+      take: 24,
+      select: {
+        id: true,
+        type: true,
+        posX: true,
+        posY: true,
+        payload: true,
+      },
+    },
+    taskCards: {
+      take: 8,
+      select: {
+        id: true,
+        posX: true,
+        posY: true,
+        status: true,
       },
     },
   } as const;
@@ -64,10 +90,34 @@ export async function findWorkspaceByShareToken(shareToken: string) {
   });
 }
 
+export async function listOwnedWorkspaceTitles(ownerId: string) {
+  return prisma.workspace.findMany({
+    where: { ownerId },
+    select: { title: true },
+  });
+}
+
 export async function createWorkspaceWithCreator(data: {
   ownerId: string;
   title: string;
   shareToken: string;
+  starterElements?: Array<{
+    id?: string;
+    type: CanvasElementType;
+    posX: number;
+    posY: number;
+    payload: Prisma.InputJsonValue;
+  }>;
+  starterTaskCards?: Array<{
+    title: string;
+    courseTag: string | null;
+    subtasks: Prisma.InputJsonValue;
+    deadline: Date | null;
+    status: TaskStatus;
+    sourceType: TaskSourceType;
+    posX: number;
+    posY: number;
+  }>;
 }) {
   return prisma.workspace.create({
     data: {
@@ -80,6 +130,20 @@ export async function createWorkspaceWithCreator(data: {
           accessRole: "creator",
         },
       },
+      ...(data.starterElements && data.starterElements.length > 0
+        ? {
+            canvasElements: {
+              create: data.starterElements,
+            },
+          }
+        : {}),
+      ...(data.starterTaskCards && data.starterTaskCards.length > 0
+        ? {
+            taskCards: {
+              create: data.starterTaskCards,
+            },
+          }
+        : {}),
     },
     select: buildWorkspaceSummarySelect(data.ownerId),
   });
@@ -101,6 +165,23 @@ export async function deleteWorkspaceById(workspaceId: string) {
   return prisma.workspace.delete({
     where: { id: workspaceId },
     select: { id: true },
+  });
+}
+
+export async function listMembersByWorkspaceId(workspaceId: string) {
+  return prisma.workspaceMember.findMany({
+    where: { workspaceId },
+    select: {
+      userId: true,
+      accessRole: true,
+      user: {
+        select: {
+          name: true,
+          avatarUrl: true,
+        },
+      },
+    },
+    orderBy: [{ accessRole: "asc" }, { joinedAt: "asc" }],
   });
 }
 

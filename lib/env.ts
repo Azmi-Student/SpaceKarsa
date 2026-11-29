@@ -24,6 +24,8 @@ const serverEnvSchema = z.object({
   GEMINI_API_KEY: optionalEnvString,
   GEMINI_MODEL: optionalEnvString,
   UPLOAD_DIR: optionalEnvString,
+  REALTIME_PORT: optionalEnvString,
+  REALTIME_CORS_ORIGIN: optionalEnvString,
 });
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;

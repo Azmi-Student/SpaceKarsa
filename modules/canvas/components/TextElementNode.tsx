@@ -1,14 +1,26 @@
 "use client";
 
-import { GripVertical, Trash2 } from "lucide-react";
+import {
+  AlignCenter,
+  AlignLeft,
+  AlignRight,
+  Ban,
+  Bold,
+  GripVertical,
+  Italic,
+  Trash2,
+  Underline,
+} from "lucide-react";
 import { useRef, type FocusEvent, type PointerEvent } from "react";
 import { INK_COLORS, TEXT_SIZES } from "../canvas.constants";
 import type { CanvasElementItem, TextPayload } from "../canvas.schema";
+import { CustomColorSwatch } from "./CustomColorSwatch";
 
 interface TextElementNodeProps {
   element: CanvasElementItem;
   payload: TextPayload;
   isSelected: boolean;
+  showActionBar?: boolean;
   isInteractive: boolean;
   isEraser: boolean;
   autoFocus?: boolean;
@@ -22,6 +34,7 @@ export function TextElementNode({
   element,
   payload,
   isSelected,
+  showActionBar = true,
   isInteractive,
   isEraser,
   autoFocus = false,
@@ -31,7 +44,6 @@ export function TextElementNode({
   onDelete,
 }: TextElementNodeProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const lineCount = Math.max(1, payload.content.split("\n").length);
 
   function handleTextareaBlur(event: FocusEvent<HTMLTextAreaElement>) {
     const nextFocused = event.relatedTarget as Node | null;
@@ -43,10 +55,37 @@ export function TextElementNode({
     }
   }
 
+  const textAlign = payload.align ?? "left";
+  const nextAlign =
+    textAlign === "left"
+      ? "center"
+      : textAlign === "center"
+        ? "right"
+        : "left";
+  const AlignIcon =
+    textAlign === "center"
+      ? AlignCenter
+      : textAlign === "right"
+        ? AlignRight
+        : AlignLeft;
+  const textStyleClasses = [
+    payload.bold ? "font-bold" : "font-medium",
+    payload.italic ? "italic" : "",
+    payload.underline ? "underline underline-offset-2" : "",
+    textAlign === "center"
+      ? "text-center"
+      : textAlign === "right"
+        ? "text-right"
+        : "text-left",
+  ]
+    .filter(Boolean)
+    .join(" ");
+
   return (
     <div
       ref={containerRef}
       data-canvas-node="true"
+      data-canvas-node-id={element.id}
       onPointerDown={(event) => {
         if (isEraser) {
           event.stopPropagation();
@@ -59,15 +98,22 @@ export function TextElementNode({
       }}
       style={{
         transform: `translate3d(${element.posX}px, ${element.posY}px, 0)`,
+        ...(payload.backgroundColor
+          ? { backgroundColor: payload.backgroundColor }
+          : {}),
       }}
-      className={`group absolute top-0 left-0 flex items-start gap-1 rounded-lg border px-2 py-1.5 transition-colors ${
+      className={`group absolute top-0 left-0 flex w-max max-w-[820px] items-start gap-1 rounded-lg border transition-colors ${
+        payload.backgroundColor ? "px-3 py-2 shadow-2xs" : "px-2 py-1.5"
+      } ${
         isSelected
-          ? "border-indigo-500 bg-white/90 shadow-2xs"
-          : "border-transparent hover:border-zinc-300/80"
+          ? `border-indigo-500 ${payload.backgroundColor ? "" : "bg-white/90"} shadow-2xs`
+          : payload.backgroundColor
+            ? "border-black/10 hover:border-black/20"
+            : "border-transparent hover:border-zinc-300/80"
       } ${isEraser ? "cursor-pointer hover:bg-red-50/60" : ""}`}
     >
-      {/* Floating Format Bar when selected */}
-      {isSelected && isInteractive && (
+      {/* Floating Format Bar when single-selected */}
+      {isSelected && showActionBar && isInteractive && (
         <div
           onPointerDown={(event) => event.stopPropagation()}
           className="absolute -top-10 left-0 flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-2 py-1 shadow-sm"
@@ -80,13 +126,108 @@ export function TextElementNode({
               title={color.label}
               aria-label={`Ubah warna teks ke ${color.label}`}
               className={`h-4 w-4 cursor-pointer rounded-full ${
-                payload.color === color.hex
+                payload.color.toLowerCase() === color.hex
                   ? "ring-2 ring-indigo-600 ring-offset-1"
                   : ""
               }`}
               style={{ backgroundColor: color.hex }}
             />
           ))}
+          <CustomColorSwatch
+            size="sm"
+            value={payload.color}
+            isActive={
+              !INK_COLORS.some((c) => c.hex === payload.color.toLowerCase())
+            }
+            label="Pilih warna teks bebas"
+            onChange={(hex) => onChangePayload({ ...payload, color: hex })}
+          />
+          <div className="mx-0.5 h-3.5 w-px bg-zinc-200" aria-hidden="true" />
+          <span className="text-[10px] font-medium text-zinc-400">Latar</span>
+          <button
+            type="button"
+            onClick={() =>
+              onChangePayload({ ...payload, backgroundColor: null })
+            }
+            title="Tanpa latar (transparan)"
+            aria-label="Tanpa latar teks"
+            className={`flex h-4 w-4 cursor-pointer items-center justify-center rounded-full border border-zinc-300 bg-white text-zinc-400 transition-colors hover:text-zinc-700 ${
+              !payload.backgroundColor
+                ? "ring-2 ring-indigo-600 ring-offset-1"
+                : ""
+            }`}
+          >
+            <Ban className="h-2.5 w-2.5" />
+          </button>
+          <CustomColorSwatch
+            size="sm"
+            value={payload.backgroundColor ?? "#fef3c7"}
+            isActive={Boolean(payload.backgroundColor)}
+            label="Pilih warna latar teks"
+            onChange={(hex) =>
+              onChangePayload({ ...payload, backgroundColor: hex })
+            }
+          />
+          <div className="mx-0.5 h-3.5 w-px bg-zinc-200" aria-hidden="true" />
+          <div className="flex items-center gap-0.5">
+            <button
+              type="button"
+              onClick={() =>
+                onChangePayload({ ...payload, bold: !payload.bold })
+              }
+              title="Tebal (Bold)"
+              aria-label="Tebal"
+              aria-pressed={Boolean(payload.bold)}
+              className={`flex h-6 w-6 cursor-pointer items-center justify-center rounded transition-colors ${
+                payload.bold
+                  ? "bg-zinc-900 text-white"
+                  : "text-zinc-600 hover:bg-zinc-100"
+              }`}
+            >
+              <Bold className="h-3 w-3" />
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                onChangePayload({ ...payload, italic: !payload.italic })
+              }
+              title="Miring (Italic)"
+              aria-label="Miring"
+              aria-pressed={Boolean(payload.italic)}
+              className={`flex h-6 w-6 cursor-pointer items-center justify-center rounded transition-colors ${
+                payload.italic
+                  ? "bg-zinc-900 text-white"
+                  : "text-zinc-600 hover:bg-zinc-100"
+              }`}
+            >
+              <Italic className="h-3 w-3" />
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                onChangePayload({ ...payload, underline: !payload.underline })
+              }
+              title="Garis bawah (Underline)"
+              aria-label="Garis bawah"
+              aria-pressed={Boolean(payload.underline)}
+              className={`flex h-6 w-6 cursor-pointer items-center justify-center rounded transition-colors ${
+                payload.underline
+                  ? "bg-zinc-900 text-white"
+                  : "text-zinc-600 hover:bg-zinc-100"
+              }`}
+            >
+              <Underline className="h-3 w-3" />
+            </button>
+            <button
+              type="button"
+              onClick={() => onChangePayload({ ...payload, align: nextAlign })}
+              title="Ubah perataan teks (Kiri / Tengah / Kanan)"
+              aria-label="Ubah perataan teks"
+              className="flex h-6 w-6 cursor-pointer items-center justify-center rounded text-zinc-600 transition-colors hover:bg-zinc-100"
+            >
+              <AlignIcon className="h-3 w-3" />
+            </button>
+          </div>
           <div className="mx-0.5 h-3.5 w-px bg-zinc-200" aria-hidden="true" />
           {TEXT_SIZES.map((option) => (
             <button
@@ -137,26 +278,39 @@ export function TextElementNode({
         <GripVertical className="h-3.5 w-3.5" />
       </button>
 
-      <textarea
-        value={payload.content}
-        autoFocus={autoFocus}
-        readOnly={!isInteractive || isEraser}
-        rows={lineCount}
-        placeholder="Ketik teks..."
-        onChange={(event) =>
-          onChangePayload({ ...payload, content: event.target.value })
-        }
-        onFocus={onSelect}
-        onBlur={handleTextareaBlur}
-        style={{
-          fontSize: `${payload.fontSize}px`,
-          color: payload.color,
-          lineHeight: 1.35,
-        }}
-        className={`min-w-[160px] resize-none bg-transparent font-medium outline-none placeholder:text-zinc-400 ${
-          !isInteractive || isEraser ? "pointer-events-none select-none" : ""
-        }`}
-      />
+      <div className="grid min-w-[140px] max-w-[780px]">
+        <span
+          aria-hidden="true"
+          style={{
+            fontSize: `${payload.fontSize}px`,
+            lineHeight: 1.35,
+          }}
+          className={`invisible col-start-1 row-start-1 whitespace-pre-wrap break-words ${textStyleClasses}`}
+        >
+          {(payload.content || "Ketik teks...") + "\u00A0"}
+        </span>
+        <textarea
+          value={payload.content}
+          autoFocus={autoFocus}
+          spellCheck={false}
+          readOnly={!isInteractive || isEraser}
+          rows={1}
+          placeholder="Ketik teks..."
+          onChange={(event) =>
+            onChangePayload({ ...payload, content: event.target.value })
+          }
+          onFocus={onSelect}
+          onBlur={handleTextareaBlur}
+          style={{
+            fontSize: `${payload.fontSize}px`,
+            color: payload.color,
+            lineHeight: 1.35,
+          }}
+          className={`col-start-1 row-start-1 h-full w-full resize-none overflow-hidden bg-transparent outline-none placeholder:text-zinc-400 ${textStyleClasses} ${
+            !isInteractive || isEraser ? "pointer-events-none select-none" : ""
+          }`}
+        />
+      </div>
     </div>
   );
 }

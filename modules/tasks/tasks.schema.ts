@@ -8,6 +8,7 @@ export const taskSubtaskSchema = z.object({
   id: z.string().min(1).max(64),
   text: z.string().trim().min(1, "Teks sub-task tidak boleh kosong").max(300),
   done: z.boolean(),
+  assigneeName: z.string().trim().max(60).nullable().optional(),
 });
 
 export type TaskSubtask = z.infer<typeof taskSubtaskSchema>;

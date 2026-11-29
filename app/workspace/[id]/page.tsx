@@ -6,7 +6,10 @@ import { requirePageUser } from "@/modules/auth/auth.service";
 import { listWorkspaceCanvasElements } from "@/modules/canvas/canvas.service";
 import { InfiniteCanvasStage } from "@/modules/canvas/components/InfiniteCanvasStage";
 import { listWorkspaceTaskCards } from "@/modules/tasks/tasks.service";
-import { getWorkspaceForUser } from "@/modules/workspaces/workspaces.service";
+import {
+  getWorkspaceForUser,
+  listWorkspaceMembersForUser,
+} from "@/modules/workspaces/workspaces.service";
 
 interface WorkspacePageProps {
   params: Promise<{ id: string }>;
@@ -19,18 +22,21 @@ async function WorkspaceContent({ params }: WorkspacePageProps) {
   let workspace = null;
   let initialElements = null;
   let initialTaskCards = null;
+  let workspaceMembers = null;
   let errorMessage: string | null = null;
 
   try {
-    const [loadedWorkspace, loadedElements, loadedTaskCards] =
+    const [loadedWorkspace, loadedElements, loadedTaskCards, loadedMembers] =
       await Promise.all([
         getWorkspaceForUser(id, user.id),
         listWorkspaceCanvasElements(id, user.id),
         listWorkspaceTaskCards(id, user.id),
+        listWorkspaceMembersForUser(id, user.id),
       ]);
     workspace = loadedWorkspace;
     initialElements = loadedElements;
     initialTaskCards = loadedTaskCards;
+    workspaceMembers = loadedMembers;
   } catch (error) {
     errorMessage =
       error instanceof AppError
@@ -38,7 +44,12 @@ async function WorkspaceContent({ params }: WorkspacePageProps) {
         : "Kanvas tidak ditemukan atau kamu tidak memiliki akses.";
   }
 
-  if (!workspace || !initialElements || !initialTaskCards) {
+  if (
+    !workspace ||
+    !initialElements ||
+    !initialTaskCards ||
+    !workspaceMembers
+  ) {
     return (
       <main className="flex min-h-dvh flex-1 flex-col items-center justify-center bg-white px-4 py-16">
         <div className="w-full max-w-md rounded-2xl border border-zinc-200 bg-white p-8 text-center">
@@ -60,8 +71,10 @@ async function WorkspaceContent({ params }: WorkspacePageProps) {
 
   return (
     <InfiniteCanvasStage
+      key={`${workspace.id}:${user.id}`}
       workspace={workspace}
       user={user}
+      members={workspaceMembers}
       initialElements={initialElements}
       initialTaskCards={initialTaskCards}
     />

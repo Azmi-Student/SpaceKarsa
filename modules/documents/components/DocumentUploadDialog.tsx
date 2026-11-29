@@ -50,9 +50,9 @@ export function DocumentUploadDialog({
       aria-modal="true"
       aria-labelledby="upload-dialog-title"
       onPointerDown={(event) => event.stopPropagation()}
-      className="fixed inset-0 z-50 flex items-end justify-center bg-zinc-900/35 p-0 backdrop-blur-[1px] sm:items-center sm:p-4"
+      className="animate-backdrop-in fixed inset-0 z-50 flex items-end justify-center bg-zinc-900/35 p-0 backdrop-blur-[1px] sm:items-center sm:p-4"
     >
-      <div className="w-full max-w-md rounded-t-2xl border border-zinc-200 bg-white p-5 shadow-lg sm:rounded-2xl sm:p-6">
+      <div className="animate-modal-in w-full max-w-md rounded-t-2xl border border-zinc-200 bg-white p-5 shadow-lg sm:rounded-2xl sm:p-6">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h2

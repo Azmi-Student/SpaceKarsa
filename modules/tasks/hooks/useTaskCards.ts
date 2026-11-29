@@ -138,6 +138,52 @@ export function useTaskCards(
     [workspaceId],
   );
 
+  const appendTaskCards = useCallback((incoming: TaskCardItem[]) => {
+    if (incoming.length === 0) return;
+    setTaskCards((prev) => {
+      const existingIds = new Set(prev.map((card) => card.id));
+      const unique = incoming.filter((card) => !existingIds.has(card.id));
+      return unique.length > 0 ? [...prev, ...unique] : prev;
+    });
+  }, []);
+
+  const replaceTaskCards = useCallback((nextCards: TaskCardItem[]) => {
+    setTaskCards(nextCards);
+  }, []);
+
+  const applyRemoteTaskUpdate = useCallback(
+    (taskId: string, patch: TaskPatchPayload) => {
+      setTaskCards((prev) =>
+        prev.map((card) =>
+          card.id === taskId
+            ? {
+                ...card,
+                ...(patch.title !== undefined ? { title: patch.title } : {}),
+                ...(patch.courseTag !== undefined
+                  ? { courseTag: patch.courseTag }
+                  : {}),
+                ...(patch.subtasks !== undefined
+                  ? { subtasks: patch.subtasks }
+                  : {}),
+                ...(patch.deadline !== undefined
+                  ? { deadline: patch.deadline }
+                  : {}),
+                ...(patch.status !== undefined ? { status: patch.status } : {}),
+                ...(patch.posX !== undefined ? { posX: patch.posX } : {}),
+                ...(patch.posY !== undefined ? { posY: patch.posY } : {}),
+                updatedAt: new Date().toISOString(),
+              }
+            : card,
+        ),
+      );
+    },
+    [],
+  );
+
+  const applyRemoteTaskDelete = useCallback((taskId: string) => {
+    setTaskCards((prev) => prev.filter((card) => card.id !== taskId));
+  }, []);
+
   const updateTaskLocalPosition = useCallback(
     (taskId: string, posX: number, posY: number) => {
       setTaskCards((prev) =>
@@ -215,6 +261,10 @@ export function useTaskCards(
     clearTaskError,
     createManualTask,
     generateAiTask,
+    appendTaskCards,
+    replaceTaskCards,
+    applyRemoteTaskUpdate,
+    applyRemoteTaskDelete,
     updateTaskLocalPosition,
     updateTask,
     deleteTask,

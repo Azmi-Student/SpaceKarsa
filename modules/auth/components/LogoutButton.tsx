@@ -1,7 +1,6 @@
 "use client";
 
 import { LogOut } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 
@@ -10,15 +9,15 @@ interface LogoutButtonProps {
 }
 
 export function LogoutButton({ iconOnly = false }: LogoutButtonProps) {
-  const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
 
   async function handleLogout() {
     setIsLoading(true);
     try {
       await fetch("/api/auth/logout", { method: "POST" });
-      router.push("/login");
-      router.refresh();
+      window.location.assign(
+        new URL("/login", window.location.origin).toString(),
+      );
     } finally {
       setIsLoading(false);
     }
@@ -28,12 +27,12 @@ export function LogoutButton({ iconOnly = false }: LogoutButtonProps) {
     return (
       <Button
         variant="ghost"
-        size="sm"
+        size="icon"
         onClick={handleLogout}
         disabled={isLoading}
         title="Keluar"
         aria-label="Keluar dari akun"
-        className="h-8 w-8 shrink-0 p-0 text-zinc-500 hover:text-zinc-900"
+        className="text-zinc-500 hover:text-zinc-900"
       >
         <LogOut className="h-4 w-4" />
       </Button>

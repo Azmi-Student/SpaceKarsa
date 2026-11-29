@@ -3,7 +3,6 @@
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { BrandMark } from "@/components/ui/BrandMark";
 import { Button } from "@/components/ui/Button";
@@ -40,7 +39,6 @@ export function LoginCard({
   initialMode = "login",
   initialError = null,
 }: LoginCardProps) {
-  const router = useRouter();
   const [mode, setMode] = useState<AuthMode>(initialMode);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -59,11 +57,8 @@ export function LoginCard({
     setErrorMessage(null);
 
     const url = new URL(window.location.href);
-    if (nextMode === "register") {
-      url.searchParams.set("mode", "register");
-    } else {
-      url.searchParams.delete("mode");
-    }
+    url.pathname = nextMode === "register" ? "/register" : "/login";
+    url.searchParams.delete("mode");
     window.history.replaceState(null, "", url.pathname + url.search);
   }
 
@@ -90,8 +85,7 @@ export function LoginCard({
         return;
       }
 
-      router.push(body.data.redirectTo);
-      router.refresh();
+      window.location.assign(body.data.redirectTo);
     } catch {
       setErrorMessage("Koneksi bermasalah. Pastikan server lokal berjalan.");
     } finally {
@@ -144,15 +138,15 @@ export function LoginCard({
   }
 
   return (
-    <div className="relative min-h-dvh w-full overflow-x-hidden bg-white lg:overflow-hidden">
+    <div className="relative min-h-dvh w-full overflow-x-hidden bg-white lg:h-dvh lg:overflow-hidden">
       {/* Sliding Form Half: Left on Login, slides smoothly Right on Register */}
       <section
         aria-label={isRegister ? "Form pendaftaran" : "Form masuk"}
-        className={`relative z-10 flex min-h-dvh w-full flex-col bg-white px-5 py-6 transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] sm:px-10 sm:py-8 lg:absolute lg:inset-y-0 lg:left-0 lg:w-1/2 lg:overflow-y-auto lg:px-16 ${
+        className={`relative z-10 flex min-h-dvh w-full flex-col bg-white px-5 py-5 transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] sm:px-10 sm:py-6 lg:absolute lg:inset-y-0 lg:left-0 lg:h-dvh lg:min-h-0 lg:w-1/2 lg:overflow-y-auto lg:px-16 ${
           isRegister ? "lg:translate-x-full" : "lg:translate-x-0"
         }`}
       >
-        <header className="flex items-center justify-between gap-3">
+        <header className="flex shrink-0 items-center justify-between gap-3">
           <Link
             href="/"
             className="rounded-lg transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600/30 focus-visible:ring-offset-2"
@@ -169,8 +163,8 @@ export function LoginCard({
           </Link>
         </header>
 
-        <div className="mx-auto my-auto w-full max-w-[360px] py-8">
-          <div className="mb-7 space-y-1.5">
+        <div className="animate-fade-up mx-auto my-auto w-full max-w-[360px] py-4">
+          <div className="mb-5 space-y-1">
             <h1 className="text-2xl font-semibold tracking-tight text-zinc-900 sm:text-[26px]">
               {isRegister ? "Buat akun baru" : "Selamat datang kembali"}
             </h1>
@@ -182,13 +176,13 @@ export function LoginCard({
           </div>
 
           {callbackUrl && callbackUrl !== "/dashboard" && (
-            <div className="mb-5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800">
+            <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2 text-xs text-amber-800">
               Setelah masuk, kamu akan langsung diarahkan ke{" "}
               <span className="font-mono font-medium">{callbackUrl}</span>.
             </div>
           )}
 
-          <form onSubmit={handleCredentialsSubmit} className="space-y-3.5">
+          <form onSubmit={handleCredentialsSubmit} className="space-y-3">
             {isRegister && (
               <Input
                 id="auth-name"
@@ -274,13 +268,13 @@ export function LoginCard({
             </div>
           </form>
 
-          <div className="my-5 flex items-center gap-3">
+          <div className="my-4 flex items-center gap-3">
             <div className="h-px flex-1 bg-zinc-200" />
             <span className="text-xs text-zinc-400">atau</span>
             <div className="h-px flex-1 bg-zinc-200" />
           </div>
 
-          <div className="space-y-2.5">
+          <div className="space-y-2">
             <Button
               variant="secondary"
               size="lg"
@@ -337,7 +331,7 @@ export function LoginCard({
             </Button>
           </div>
 
-          <p className="mt-6 text-center text-sm text-zinc-500">
+          <p className="mt-4 text-center text-sm text-zinc-500">
             {isRegister ? (
               <>
                 Sudah punya akun?{" "}

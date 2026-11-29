@@ -7,7 +7,13 @@ async function DashboardDataLoader() {
   const user = await requirePageUser("/dashboard");
   const workspaces = await listUserWorkspaces(user.id);
 
-  return <DashboardShell user={user} initialWorkspaces={workspaces} />;
+  return (
+    <DashboardShell
+      key={user.id}
+      user={user}
+      initialWorkspaces={workspaces}
+    />
+  );
 }
 
 function DashboardSkeleton() {

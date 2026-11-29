@@ -1,7 +1,6 @@
 "use client";
 
 import { ArrowRight } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 
@@ -23,7 +22,6 @@ export function TryDemoButton({
   size = "lg",
   className = "",
 }: TryDemoButtonProps) {
-  const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
 
   async function handleTryDemo() {
@@ -38,14 +36,19 @@ export function TryDemoButton({
       const body = (await response.json()) as GuestResponse;
 
       if (response.ok && body.ok && body.data?.redirectTo) {
-        router.push(body.data.redirectTo);
-        router.refresh();
+        window.location.assign(
+          new URL(body.data.redirectTo, window.location.origin).toString(),
+        );
         return;
       }
 
-      router.push("/login");
+      window.location.assign(
+        new URL("/login", window.location.origin).toString(),
+      );
     } catch {
-      router.push("/login");
+      window.location.assign(
+        new URL("/login", window.location.origin).toString(),
+      );
     } finally {
       setIsLoading(false);
     }

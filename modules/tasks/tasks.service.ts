@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { Prisma, TaskSourceType } from "@/generated/prisma/client";
 import { generateStructuredJson } from "@/lib/ai/gemini";
 import { NotFoundError } from "@/lib/errors";
+import { getCurrentWibIsoString, parseIsoDate } from "@/lib/format";
 import { getWorkspaceDocumentText } from "@/modules/documents/documents.service";
 import { getWorkspaceForUser } from "@/modules/workspaces/workspaces.service";
 import {
@@ -42,7 +43,7 @@ const GEMINI_TASK_RESPONSE_SCHEMA: Record<string, unknown> = {
     deadlineIso: {
       type: ["string", "null"],
       description:
-        "Tanggal tenggat waktu dalam format ISO 8601 (YYYY-MM-DDTHH:mm:ssZ) jika disebutkan di teks, atau null jika tidak ada.",
+        "Tanggal tenggat waktu dalam format ISO 8601 dengan offset WIB +07:00 (contoh: 2026-11-27T23:59:00+07:00) jika disebutkan di teks, atau null jika tidak ada.",
     },
     subtasks: {
       type: "array",
@@ -74,12 +75,6 @@ function toTaskCardItem(row: TaskCardRow): TaskCardItem {
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
-}
-
-function parseIsoDeadline(raw: string | null | undefined): Date | null {
-  if (!raw) return null;
-  const parsed = new Date(raw);
-  return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
 export async function listWorkspaceTaskCards(
@@ -137,16 +132,16 @@ export async function generateWorkspaceTaskCard(
   }
 
   const trimmedSource = sourceText.slice(0, MAX_AI_INPUT_CHARS);
-  const todayIso = new Date().toISOString();
+  const todayWibIso = getCurrentWibIsoString();
 
   const extracted = await generateStructuredJson({
     systemInstruction: [
       "Kamu adalah Karsa AI, asisten belajar mahasiswa di SpaceKarsa.",
       "Tugasmu adalah membaca instruksi tugas/soal kuliah dan mengubahnya menjadi 1 Actionable Task Card yang rapi, ringkas, dan dapat langsung dikerjakan.",
       "Gunakan bahasa yang sama dengan input pengguna (utamakan Bahasa Indonesia yang natural dan jelas).",
-      "Jangan mengarang deadline jika tidak disebutkan; jika ada keterangan relatif seperti 'besok' atau 'Jumat depan', hitung berdasarkan waktu saat ini.",
+      "Jangan mengarang deadline jika tidak disebutkan; jika ada keterangan relatif seperti 'besok jam 23.59' atau 'Jumat depan', hitung berdasarkan waktu WIB (+07:00) saat ini dan selalu kembalikan dengan offset +07:00.",
     ].join(" "),
-    userPrompt: `Waktu saat ini (ISO): ${todayIso}\n${documentContextHeader}Instruksi / Soal:\n${trimmedSource}`,
+    userPrompt: `Waktu saat ini (WIB / Asia/Jakarta): ${todayWibIso}\n${documentContextHeader}Instruksi / Soal:\n${trimmedSource}`,
     responseJsonSchema: GEMINI_TASK_RESPONSE_SCHEMA,
     schema: aiExtractedTaskSchema,
   });
@@ -162,7 +157,7 @@ export async function generateWorkspaceTaskCard(
     title: extracted.title,
     courseTag: extracted.courseTag?.trim() || null,
     subtasks: subtasks as Prisma.InputJsonValue,
-    deadline: parseIsoDeadline(extracted.deadlineIso),
+    deadline: parseIsoDate(extracted.deadlineIso),
     status: "todo",
     sourceType: resolvedSourceType,
     posX: input.posX,
