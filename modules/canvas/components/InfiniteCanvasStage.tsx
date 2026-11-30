@@ -3,29 +3,21 @@
 import {
   AlertCircle,
   ArrowLeft,
-  BookOpen,
   Check,
-  ClipboardCheck,
   Columns3,
   Copy,
-  Download,
-  GitBranch,
-  Grid3x3,
-  HelpCircle,
+  Eye,
   LayoutGrid,
   Loader2,
-  Maximize2,
-  Minimize2,
-  Minus,
+  Lock,
   Pencil,
-  Plus,
-  Scan,
+  Share2,
   Trash2,
-  Users,
   Wand2,
   X,
 } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   useCallback,
   useEffect,
@@ -39,24 +31,31 @@ import {
 } from "react";
 import { getUserInitials } from "@/lib/format";
 import type { SessionUser } from "@/modules/auth/auth.schema";
-import { ShareLinkButton } from "@/modules/workspaces/components/ShareLinkButton";
+import { ShareWorkspaceModal } from "@/modules/workspaces/components/ShareWorkspaceModal";
 import type {
   WorkspaceMemberSummary,
   WorkspaceSummary,
 } from "@/modules/workspaces/workspaces.schema";
 import {
+  buildCanvasBackgroundStyle,
+  cycleCanvasBgPattern,
   DEFAULT_STICKY_HEIGHT,
   DEFAULT_STICKY_WIDTH,
   HIGHLIGHTER_COLORS,
   HIGHLIGHTER_OPACITY,
   HIGHLIGHTER_WIDTH,
   INK_COLORS,
-  MAX_ZOOM,
-  MIN_ZOOM,
   ZOOM_STEP,
+  type CanvasBgPattern,
   type CanvasTool,
+  type EraserMode,
 } from "../canvas.constants";
-import { exportCanvasToPng } from "../canvas.export";
+import {
+  copyWorkspaceMarkdown,
+  exportCanvasToPng,
+  exportWorkspaceToMarkdown,
+  exportWorkspaceToPdfPrint,
+} from "../canvas.export";
 import {
   clampZoom,
   computeContentBounds,
@@ -65,6 +64,7 @@ import {
   findConnectableNodeAtPoint,
   findConnectableNodeBoundsById,
   getElementBounds,
+  getNextSideBySideOrigin,
   getTaskCardBounds,
   hitTestConnectorEndpoints,
   hitTestStroke,
@@ -76,9 +76,13 @@ import {
 } from "../canvas.geometry";
 import type {
   CanvasElementItem,
+  ConnectorArrowHeads,
+  ConnectorCurve,
+  ConnectorLineStyle,
   ConnectorPayload,
   StickyColor,
   StickyPayload,
+  StickyVariant,
   StrokePayload,
   TextPayload,
 } from "../canvas.schema";
@@ -102,6 +106,7 @@ import {
 import { useCanvasAgent } from "@/modules/ai/hooks/useCanvasAgent";
 import { LiveCursorsOverlay } from "@/modules/realtime/components/LiveCursorsOverlay";
 import { useWorkspaceRealtime } from "@/modules/realtime/hooks/useWorkspaceRealtime";
+import type { RemoteLiveStroke } from "@/modules/realtime/realtime.schema";
 import { ManualTaskDialog } from "@/modules/tasks/components/ManualTaskDialog";
 import { TaskBoardView } from "@/modules/tasks/components/TaskBoardView";
 import { TaskCardNode } from "@/modules/tasks/components/TaskCardNode";
@@ -110,11 +115,18 @@ import {
   type TaskPatchPayload,
 } from "@/modules/tasks/hooks/useTaskCards";
 import type { TaskCardItem } from "@/modules/tasks/tasks.schema";
+import {
+  getBoardTemplateById,
+  type BoardTemplateId,
+} from "@/modules/tasks/tasks.templates";
 import { CanvasContextMenu } from "./CanvasContextMenu";
 import { CanvasToolbar } from "./CanvasToolbar";
+import { CanvasZoomControls } from "./CanvasZoomControls";
+import { ConnectorStyleControls } from "./ConnectorStyleControls";
 import { CustomColorSwatch } from "./CustomColorSwatch";
 import { DocumentNode } from "./DocumentNode";
 import { StickyNoteNode } from "./StickyNoteNode";
+import { TEMPLATE_ICON_MAP } from "./TemplateThumbnail";
 import { TextElementNode } from "./TextElementNode";
 
 interface InfiniteCanvasStageProps {
@@ -136,6 +148,7 @@ type HistoryAction =
     };
 
 interface ActiveStroke {
+  strokeId: string;
   points: number[];
   color: string;
   strokeWidth: number;
@@ -150,6 +163,9 @@ interface ActiveConnector {
   x2: number;
   y2: number;
   color: string;
+  curve: ConnectorCurve;
+  lineStyle: ConnectorLineStyle;
+  arrowHeads: ConnectorArrowHeads;
 }
 
 interface DragConnectorEndpointState {
@@ -210,6 +226,9 @@ export function InfiniteCanvasStage({
   initialElements,
   initialTaskCards,
 }: InfiniteCanvasStageProps) {
+  const router = useRouter();
+  const [workspaceMeta, setWorkspaceMeta] =
+    useState<WorkspaceSummary>(workspace);
   const [elements, setElements] =
     useState<CanvasElementItem[]>(initialElements);
   const [workspaceTitle, setWorkspaceTitle] = useState(workspace.title);
@@ -223,9 +242,12 @@ export function InfiniteCanvasStage({
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [marqueeBox, setMarqueeBox] = useState<MarqueeScreenBox | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [showGrid, setShowGrid] = useState(true);
+  const [bgPattern, setBgPattern] = useState<CanvasBgPattern>("grid");
+  const [isExportMenuOpen, setIsExportMenuOpen] = useState(false);
+  const [markdownCopied, setMarkdownCopied] = useState(false);
   const [isShortcutsOpen, setIsShortcutsOpen] = useState(false);
   const [isMembersOpen, setIsMembersOpen] = useState(false);
+  const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const [isTemplatesOpen, setIsTemplatesOpen] = useState(false);
   const [snapTargetNodeId, setSnapTargetNodeId] = useState<string | null>(null);
   const [newlyCreatedId, setNewlyCreatedId] = useState<string | null>(null);
@@ -258,9 +280,19 @@ export function InfiniteCanvasStage({
   const [highlighterColor, setHighlighterColor] = useState<string>(
     HIGHLIGHTER_COLORS[0].hex,
   );
+  const [highlighterWidth, setHighlighterWidth] =
+    useState<number>(HIGHLIGHTER_WIDTH);
   const [strokeWidth, setStrokeWidth] = useState<number>(4);
   const [stickyColor, setStickyColor] = useState<StickyColor>("amber");
+  const [stickyVariant, setStickyVariant] = useState<StickyVariant>("classic");
   const [textSize, setTextSize] = useState<number>(20);
+  const [connectorCurve, setConnectorCurve] =
+    useState<ConnectorCurve>("straight");
+  const [connectorLineStyle, setConnectorLineStyle] =
+    useState<ConnectorLineStyle>("solid");
+  const [connectorArrowHeads, setConnectorArrowHeads] =
+    useState<ConnectorArrowHeads>("end");
+  const [eraserMode, setEraserMode] = useState<EraserMode>("all");
 
   const [viewport, setViewport] = useState<ViewportState>({
     x: 0,
@@ -277,6 +309,9 @@ export function InfiniteCanvasStage({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const connectorCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const activeStrokeRef = useRef<ActiveStroke | null>(null);
+  const remoteLiveStrokesRef = useRef(new Map<string, RemoteLiveStroke>());
+  const renderStrokesCanvasRef = useRef<() => void>(() => {});
+  const lastDragEmitAtRef = useRef(0);
   const activeConnectorRef = useRef<ActiveConnector | null>(null);
   const dragConnectorEndpointRef = useRef<DragConnectorEndpointState | null>(
     null,
@@ -292,6 +327,11 @@ export function InfiniteCanvasStage({
   const viewportRef = useRef(viewport);
   const stageSizeRef = useRef(stageSize);
   const selectedIdsRef = useRef(selectedIds);
+
+  useEffect(() => {
+    const cleanTitle = workspaceTitle.trim();
+    document.title = cleanTitle ? `${cleanTitle} — SpaceKarsa` : "SpaceKarsa";
+  }, [workspaceTitle]);
 
   useEffect(() => {
     selectedIdsRef.current = selectedIds;
@@ -384,8 +424,11 @@ export function InfiniteCanvasStage({
     emitTaskDelete,
     emitWorkspaceTitle,
     emitSyncBatch,
+    emitStrokeLive,
+    emitStrokeLiveEnd,
   } = useWorkspaceRealtime(workspace.id, {
     onRemoteElementCreate: (incoming) => {
+      remoteLiveStrokesRef.current.delete(incoming.id);
       setElements((prev) =>
         prev.some((el) => el.id === incoming.id) ? prev : [...prev, incoming],
       );
@@ -435,6 +478,27 @@ export function InfiniteCanvasStage({
         appendTaskCards(batch.taskCards);
       }
     },
+    onRemoteStrokeLive: (stroke) => {
+      remoteLiveStrokesRef.current.set(stroke.strokeId, stroke);
+      renderStrokesCanvasRef.current();
+    },
+    onRemoteStrokeLiveEnd: (strokeId) => {
+      if (remoteLiveStrokesRef.current.delete(strokeId)) {
+        renderStrokesCanvasRef.current();
+      }
+    },
+    onRemoteSocketLeave: (socketId) => {
+      let changed = false;
+      for (const [id, liveStroke] of remoteLiveStrokesRef.current.entries()) {
+        if (liveStroke.socketId === socketId) {
+          remoteLiveStrokesRef.current.delete(id);
+          changed = true;
+        }
+      }
+      if (changed) {
+        renderStrokesCanvasRef.current();
+      }
+    },
   });
 
   const [syncedMembers, setSyncedMembers] = useState<
@@ -450,6 +514,7 @@ export function InfiniteCanvasStage({
         byId.set(online.userId, {
           userId: online.userId,
           name: online.name,
+          email: null,
           avatarUrl: online.avatarUrl,
           accessRole: "collaborator",
         });
@@ -558,6 +623,9 @@ export function InfiniteCanvasStage({
           };
         };
         if (metaBody.ok && metaBody.data) {
+          if (metaBody.data.workspace) {
+            setWorkspaceMeta(metaBody.data.workspace);
+          }
           const serverTitle = metaBody.data.workspace?.title;
           if (serverTitle && !isEditingTitleRef.current) {
             setWorkspaceTitle(serverTitle);
@@ -636,7 +704,8 @@ export function InfiniteCanvasStage({
     };
   }, [realtimeStatus, resyncWorkspaceFromServer]);
 
-  const isCreator = workspace.accessRole === "creator";
+  const isCreator = workspaceMeta.accessRole === "creator";
+  const isReadOnly = workspaceMeta.accessRole === "viewer";
 
   const commitWorkspaceTitle = useCallback(async () => {
     const trimmed = draftWorkspaceTitle.trim();
@@ -692,7 +761,8 @@ export function InfiniteCanvasStage({
     [elements],
   );
 
-  const effectiveTool: CanvasTool = isSpaceHeld ? "pan" : activeTool;
+  const effectiveTool: CanvasTool =
+    isReadOnly || isSpaceHeld ? "pan" : activeTool;
 
   const strokes = useMemo(
     () =>
@@ -905,6 +975,16 @@ export function InfiniteCanvasStage({
         );
       }
 
+      for (const remoteStroke of remoteLiveStrokesRef.current.values()) {
+        drawStrokePath(
+          strokeCtx,
+          remoteStroke.points,
+          remoteStroke.color,
+          remoteStroke.strokeWidth,
+          remoteStroke.opacity ?? 1,
+        );
+      }
+
       const live = activeStrokeRef.current;
       if (live) {
         drawStrokePath(
@@ -935,6 +1015,11 @@ export function InfiniteCanvasStage({
             connector.payload.color ?? "#4f46e5",
             selectedIdSet.has(connector.id),
             connector.payload.label,
+            {
+              curve: connector.payload.curve,
+              lineStyle: connector.payload.lineStyle,
+              arrowHeads: connector.payload.arrowHeads,
+            },
           );
         }
       }
@@ -951,6 +1036,9 @@ export function InfiniteCanvasStage({
             x2: liveConnector.x2,
             y2: liveConnector.y2,
             color: liveConnector.color,
+            curve: liveConnector.curve,
+            lineStyle: liveConnector.lineStyle,
+            arrowHeads: liveConnector.arrowHeads,
           },
           elements,
           taskCardBoundsList,
@@ -963,6 +1051,13 @@ export function InfiniteCanvasStage({
             resolvedLive.x2,
             resolvedLive.y2,
             liveConnector.color,
+            false,
+            undefined,
+            {
+              curve: liveConnector.curve,
+              lineStyle: liveConnector.lineStyle,
+              arrowHeads: liveConnector.arrowHeads,
+            },
           );
         }
       }
@@ -979,6 +1074,7 @@ export function InfiniteCanvasStage({
   ]);
 
   useEffect(() => {
+    renderStrokesCanvasRef.current = renderStrokesCanvas;
     renderStrokesCanvas();
   }, [renderStrokesCanvas]);
 
@@ -1229,6 +1325,7 @@ export function InfiniteCanvasStage({
       const dx = event.deltaX * scale;
       const dy = event.deltaY * scale;
 
+      // Pinch-to-zoom (trackpad sets ctrlKey=true) or Ctrl/Cmd + Scroll -> Zoom at cursor
       if (event.ctrlKey || event.metaKey) {
         zoomAtPoint(
           (prevZoom) => prevZoom * Math.exp(-dy * 0.008),
@@ -1238,22 +1335,14 @@ export function InfiniteCanvasStage({
         return;
       }
 
-      if (event.shiftKey || (Math.abs(dx) > 0 && Math.abs(dx) >= Math.abs(dy))) {
-        const panDx = event.shiftKey && dx === 0 ? dy : dx;
-        const panDy = event.shiftKey && dx === 0 ? 0 : dy;
-        setViewport((prev) => ({
-          ...prev,
-          x: prev.x - panDx,
-          y: prev.y - panDy,
-        }));
-        return;
-      }
-
-      zoomAtPoint(
-        (prevZoom) => prevZoom * Math.exp(-dy * 0.0018),
-        pointerX,
-        pointerY,
-      );
+      // 2-finger trackpad scroll / mouse wheel -> Smooth 2D pan (Shift+Wheel pans horizontally)
+      const panDx = event.shiftKey && dx === 0 ? dy : dx;
+      const panDy = event.shiftKey && dx === 0 ? 0 : dy;
+      setViewport((prev) => ({
+        ...prev,
+        x: prev.x - panDx,
+        y: prev.y - panDy,
+      }));
     };
 
     stage.addEventListener("wheel", onWheel, { passive: false });
@@ -1279,6 +1368,39 @@ export function InfiniteCanvasStage({
 
     setSelectedIds([]);
   }, [removeElementById, syncDeleteTask]);
+
+  const handleClearAllStrokes = useCallback(() => {
+    const strokeElements = elementsRef.current.filter(
+      (el) => el.payload.kind === "stroke",
+    );
+    if (strokeElements.length === 0) return;
+
+    const strokeIdSet = new Set(strokeElements.map((el) => el.id));
+    setElements((prev) => prev.filter((el) => !strokeIdSet.has(el.id)));
+    setSelectedIds((prev) => prev.filter((id) => !strokeIdSet.has(id)));
+    for (const stroke of strokeElements) {
+      emitElementDelete(stroke.id);
+      void persistDelete(stroke.id);
+    }
+  }, [emitElementDelete, persistDelete]);
+
+  const handleClearEntireCanvas = useCallback(() => {
+    const allElements = elementsRef.current;
+    const allTasks = taskCardsRef.current;
+    if (allElements.length === 0 && allTasks.length === 0) return;
+
+    setElements([]);
+    setSelectedIds([]);
+    setUndoStack([]);
+    setRedoStack([]);
+    for (const el of allElements) {
+      emitElementDelete(el.id);
+      void persistDelete(el.id);
+    }
+    for (const card of allTasks) {
+      void syncDeleteTask(card.id);
+    }
+  }, [emitElementDelete, persistDelete, syncDeleteTask]);
 
   const cloneItemsOntoCanvas = useCallback(
     async (
@@ -1630,14 +1752,137 @@ export function InfiniteCanvasStage({
     }
   }, [emitElementUpdate, persistUpdate, syncUpdateTask]);
 
-  const handleExportCanvasPng = useCallback(() => {
-    exportCanvasToPng({
+  const buildExportOptions = useCallback(
+    () => ({
       title: workspaceTitle,
       elements: elementsRef.current,
       taskCards: taskCardsRef.current,
-      showGrid,
-    });
-  }, [showGrid, workspaceTitle]);
+      members: workspaceMembers,
+      bgPattern,
+    }),
+    [bgPattern, workspaceMembers, workspaceTitle],
+  );
+
+  const handleExportCanvasPng = useCallback(() => {
+    exportCanvasToPng(buildExportOptions());
+    setIsExportMenuOpen(false);
+  }, [buildExportOptions]);
+
+  const handleExportPdfPrint = useCallback(() => {
+    exportWorkspaceToPdfPrint(buildExportOptions());
+    setIsExportMenuOpen(false);
+  }, [buildExportOptions]);
+
+  const handleExportMarkdown = useCallback(() => {
+    exportWorkspaceToMarkdown(buildExportOptions());
+    setIsExportMenuOpen(false);
+  }, [buildExportOptions]);
+
+  const handleCopyMarkdown = useCallback(async () => {
+    const copied = await copyWorkspaceMarkdown(buildExportOptions());
+    if (copied) {
+      setMarkdownCopied(true);
+      window.setTimeout(() => setMarkdownCopied(false), 1800);
+    }
+  }, [buildExportOptions]);
+
+  // External clipboard import: Ctrl+V plain text -> Sticky Note, or pasted file -> Document upload dialog
+  useEffect(() => {
+    function handleWindowPaste(event: ClipboardEvent) {
+      if (
+        isReadOnly ||
+        viewMode !== "canvas" ||
+        isEditableTarget(event.target) ||
+        isEditableTarget(document.activeElement) ||
+        isManualTaskOpen ||
+        Boolean(pendingUpload)
+      ) {
+        return;
+      }
+
+      const clipboardData = event.clipboardData;
+      if (!clipboardData) return;
+
+      const stage = stageRef.current;
+      const centerScreenX = stage ? stage.clientWidth / 2 : 520;
+      const centerScreenY = stage ? stage.clientHeight / 2 : 340;
+      const worldCenter = screenToWorld(
+        centerScreenX,
+        centerScreenY,
+        viewportRef.current,
+      );
+
+      // 1. Pasted document file (PDF / TXT / MD)
+      const pastedFile = Array.from(clipboardData.files).find((file) => {
+        const lowerName = file.name.toLowerCase();
+        return (
+          file.type === "application/pdf" ||
+          file.type.startsWith("text/") ||
+          lowerName.endsWith(".pdf") ||
+          lowerName.endsWith(".txt") ||
+          lowerName.endsWith(".md")
+        );
+      });
+      if (pastedFile) {
+        event.preventDefault();
+        setPendingUpload({
+          file: pastedFile,
+          worldX: Math.round(worldCenter.x - 136),
+          worldY: Math.round(worldCenter.y - 72),
+        });
+        return;
+      }
+
+      // 2. Pasted external text -> instant Sticky Note on canvas
+      const rawText = clipboardData.getData("text/plain").trim();
+      if (!rawText) return;
+
+      event.preventDefault();
+      const content = rawText.slice(0, 3900);
+      const lineCount = content.split("\n").length;
+      const width = content.length > 180 || lineCount > 5 ? 300 : DEFAULT_STICKY_WIDTH;
+      const estimatedLines = Math.max(lineCount, Math.ceil(content.length / (width > 260 ? 34 : 24)));
+      const height = Math.min(
+        380,
+        Math.max(DEFAULT_STICKY_HEIGHT, 64 + estimatedLines * 22),
+      );
+      const now = new Date().toISOString();
+      const id = createElementId();
+
+      addElement({
+        id,
+        workspaceId: workspace.id,
+        type: "sticky",
+        posX: Math.round(worldCenter.x - width / 2),
+        posY: Math.round(worldCenter.y - height / 2),
+        payload: {
+          kind: "sticky",
+          content,
+          color: stickyColor,
+          width,
+          height,
+        },
+        createdAt: now,
+        updatedAt: now,
+      });
+      selectSingle(id);
+      setActiveTool("select");
+    }
+
+    window.addEventListener("paste", handleWindowPaste);
+    return () => {
+      window.removeEventListener("paste", handleWindowPaste);
+    };
+  }, [
+    addElement,
+    isManualTaskOpen,
+    isReadOnly,
+    pendingUpload,
+    selectSingle,
+    stickyColor,
+    viewMode,
+    workspace.id,
+  ]);
 
   // Keyboard shortcuts (V, H, P, M, C, E, T, S, F, Space pan, Delete, Ctrl+A, Ctrl+D, Arrow nudge, Undo/Redo, Ctrl+/- /0)
   useEffect(() => {
@@ -1651,7 +1896,7 @@ export function InfiniteCanvasStage({
 
       if (event.ctrlKey || event.metaKey) {
         const lower = event.key.toLowerCase();
-        if (lower === "a") {
+        if (!isReadOnly && lower === "a") {
           event.preventDefault();
           const allIds = [
             ...elementsRef.current.map((el) => el.id),
@@ -1661,22 +1906,22 @@ export function InfiniteCanvasStage({
           setSelectedIds(allIds);
           return;
         }
-        if (lower === "c" && selectedIdsRef.current.length > 0) {
+        if (!isReadOnly && lower === "c" && selectedIdsRef.current.length > 0) {
           event.preventDefault();
           copySelectedItems();
           return;
         }
-        if (lower === "v" && clipboardRef.current) {
+        if (!isReadOnly && lower === "v" && clipboardRef.current) {
           event.preventDefault();
           void pasteClipboardItems();
           return;
         }
-        if (lower === "d") {
+        if (!isReadOnly && lower === "d") {
           event.preventDefault();
           void duplicateSelectedItems();
           return;
         }
-        if (lower === "z") {
+        if (!isReadOnly && lower === "z") {
           event.preventDefault();
           if (event.shiftKey) {
             handleRedo();
@@ -1711,6 +1956,7 @@ export function InfiniteCanvasStage({
       }
 
       if (
+        !isReadOnly &&
         (event.key === "Delete" || event.key === "Backspace") &&
         selectedIdsRef.current.length > 0
       ) {
@@ -1720,6 +1966,7 @@ export function InfiniteCanvasStage({
       }
 
       if (
+        !isReadOnly &&
         (event.key === "ArrowUp" ||
           event.key === "ArrowDown" ||
           event.key === "ArrowLeft" ||
@@ -1742,19 +1989,21 @@ export function InfiniteCanvasStage({
       }
 
       const key = event.key.toLowerCase();
-      if (key === "v") setActiveTool("select");
+      if (!isReadOnly && key === "v") setActiveTool("select");
       else if (key === "h") setActiveTool("pan");
-      else if (key === "p") setActiveTool("draw");
-      else if (key === "m") setActiveTool("highlighter");
-      else if (key === "c") setActiveTool("connector");
-      else if (key === "e") setActiveTool("eraser");
-      else if (key === "t") setActiveTool("text");
-      else if (key === "s") setActiveTool("sticky");
+      else if (!isReadOnly && key === "p") setActiveTool("draw");
+      else if (!isReadOnly && key === "m") setActiveTool("highlighter");
+      else if (!isReadOnly && key === "c") setActiveTool("connector");
+      else if (!isReadOnly && key === "e") setActiveTool("eraser");
+      else if (!isReadOnly && key === "t") setActiveTool("text");
+      else if (!isReadOnly && key === "s") setActiveTool("sticky");
       else if (key === "f") handleFitToContent();
       else if (key === "?") setIsShortcutsOpen((prev) => !prev);
       else if (key === "escape") {
         setSelectedIds([]);
         setIsShortcutsOpen(false);
+        setIsExportMenuOpen(false);
+        setIsShareModalOpen(false);
         setIsTemplatesOpen(false);
         setIsMembersOpen(false);
         setContextMenu(null);
@@ -1782,6 +2031,7 @@ export function InfiniteCanvasStage({
     handleResetZoom100,
     handleUndo,
     handleZoomStep,
+    isReadOnly,
     nudgeSelectedItems,
     pasteClipboardItems,
   ]);
@@ -1797,6 +2047,8 @@ export function InfiniteCanvasStage({
         return;
       }
 
+      if (eraserMode === "strokes") return;
+
       const hitConnector = connectors.find((connector) => {
         const resolved = resolveConnectorEndpoints(
           connector.payload,
@@ -1804,14 +2056,27 @@ export function InfiniteCanvasStage({
           taskCardBoundsList,
         );
         return resolved
-          ? hitTestConnectorEndpoints(worldX, worldY, resolved, tolerance)
+          ? hitTestConnectorEndpoints(
+              worldX,
+              worldY,
+              resolved,
+              tolerance,
+              connector.payload.curve,
+            )
           : false;
       });
       if (hitConnector) {
         removeElementById(hitConnector.id);
       }
     },
-    [connectors, removeElementById, strokes, taskCardBoundsList, viewport.zoom],
+    [
+      connectors,
+      eraserMode,
+      removeElementById,
+      strokes,
+      taskCardBoundsList,
+      viewport.zoom,
+    ],
   );
 
   // Track touch pointers in capture phase so 2-finger pinch works even when a finger lands on a card
@@ -1886,6 +2151,7 @@ export function InfiniteCanvasStage({
 
   const handleStageContextMenu = useCallback(
     (event: ReactMouseEvent<HTMLDivElement>) => {
+      if (isReadOnly) return;
       const stage = stageRef.current;
       if (!stage) return;
       event.preventDefault();
@@ -1939,12 +2205,13 @@ export function InfiniteCanvasStage({
         selectedText: highlightedText.slice(0, 400),
       });
     },
-    [selectSingle],
+    [isReadOnly, selectSingle],
   );
 
   const handleStagePointerDown = useCallback(
     (event: ReactPointerEvent<HTMLDivElement>) => {
       setContextMenu(null);
+      setIsExportMenuOpen(false);
       const stage = stageRef.current;
       if (!stage) return;
 
@@ -1977,10 +2244,11 @@ export function InfiniteCanvasStage({
         setSelectedIds([]);
         stage.setPointerCapture(event.pointerId);
         activeStrokeRef.current = {
+          strokeId: createElementId(),
           points: [world.x, world.y],
           color: effectiveTool === "highlighter" ? highlighterColor : inkColor,
           strokeWidth:
-            effectiveTool === "highlighter" ? HIGHLIGHTER_WIDTH : strokeWidth,
+            effectiveTool === "highlighter" ? highlighterWidth : strokeWidth,
           opacity: effectiveTool === "highlighter" ? HIGHLIGHTER_OPACITY : 1,
         };
         renderStrokesCanvas();
@@ -2003,6 +2271,9 @@ export function InfiniteCanvasStage({
           x2: world.x,
           y2: world.y,
           color: inkColor,
+          curve: connectorCurve,
+          lineStyle: connectorLineStyle,
+          arrowHeads: connectorArrowHeads,
         };
         setSnapTargetNodeId(startNode?.id ?? null);
         renderStrokesCanvas();
@@ -2019,18 +2290,20 @@ export function InfiniteCanvasStage({
       if (effectiveTool === "sticky") {
         const now = new Date().toISOString();
         const id = createElementId();
+        const height = stickyVariant === "pill" ? 96 : DEFAULT_STICKY_HEIGHT;
         const element: CanvasElementItem = {
           id,
           workspaceId: workspace.id,
           type: "sticky",
           posX: world.x - DEFAULT_STICKY_WIDTH / 2,
-          posY: world.y - DEFAULT_STICKY_HEIGHT / 2,
+          posY: world.y - height / 2,
           payload: {
             kind: "sticky",
             content: "",
             color: stickyColor,
+            ...(stickyVariant !== "classic" ? { variant: stickyVariant } : {}),
             width: DEFAULT_STICKY_WIDTH,
-            height: DEFAULT_STICKY_HEIGHT,
+            height,
           },
           createdAt: now,
           updatedAt: now,
@@ -2076,7 +2349,13 @@ export function InfiniteCanvasStage({
           taskCardBoundsList,
         );
         return resolved
-          ? hitTestConnectorEndpoints(world.x, world.y, resolved, hitTolerance)
+          ? hitTestConnectorEndpoints(
+              world.x,
+              world.y,
+              resolved,
+              hitTolerance,
+              c.payload.curve,
+            )
           : false;
       });
       if (hitConnector) {
@@ -2116,14 +2395,19 @@ export function InfiniteCanvasStage({
     },
     [
       addElement,
+      connectorArrowHeads,
+      connectorCurve,
+      connectorLineStyle,
       connectors,
       effectiveTool,
       eraseStrokeAtWorld,
       highlighterColor,
+      highlighterWidth,
       inkColor,
       renderStrokesCanvas,
       selectSingle,
       stickyColor,
+      stickyVariant,
       strokeWidth,
       strokes,
       taskCardBoundsList,
@@ -2173,7 +2457,7 @@ export function InfiniteCanvasStage({
         return;
       }
 
-      // Dragging an endpoint of an existing connector (with live auto-snap)
+      // Dragging an endpoint of an existing connector (with live auto-snap + live broadcast)
       if (dragConnectorEndpointRef.current) {
         const dragConn = dragConnectorEndpointRef.current;
         const world = screenToWorld(localX, localY, viewport);
@@ -2184,41 +2468,54 @@ export function InfiniteCanvasStage({
           taskCardBoundsList,
         );
 
-        setElements((prev) =>
-          prev.map((item) => {
-            if (item.id !== dragConn.connectorId || item.payload.kind !== "connector") {
-              return item;
-            }
-            const otherNodeId =
-              dragConn.endpoint === "start"
-                ? item.payload.toElementId
-                : item.payload.fromElementId;
-            const snappedId =
-              hovered && hovered.id !== otherNodeId ? hovered.id : undefined;
-
-            setSnapTargetNodeId(snappedId ?? null);
-
-            const nextPayload: ConnectorPayload =
-              dragConn.endpoint === "start"
-                ? {
-                    ...item.payload,
-                    fromElementId: snappedId,
-                    x1: world.x,
-                    y1: world.y,
-                  }
-                : {
-                    ...item.payload,
-                    toElementId: snappedId,
-                    x2: world.x,
-                    y2: world.y,
-                  };
-            return { ...item, payload: nextPayload };
-          }),
+        const targetConn = elementsRef.current.find(
+          (item) =>
+            item.id === dragConn.connectorId &&
+            item.payload.kind === "connector",
         );
+        if (targetConn && targetConn.payload.kind === "connector") {
+          const otherNodeId =
+            dragConn.endpoint === "start"
+              ? targetConn.payload.toElementId
+              : targetConn.payload.fromElementId;
+          const snappedId =
+            hovered && hovered.id !== otherNodeId ? hovered.id : undefined;
+
+          setSnapTargetNodeId(snappedId ?? null);
+
+          const nextPayload: ConnectorPayload =
+            dragConn.endpoint === "start"
+              ? {
+                  ...targetConn.payload,
+                  fromElementId: snappedId,
+                  x1: world.x,
+                  y1: world.y,
+                }
+              : {
+                  ...targetConn.payload,
+                  toElementId: snappedId,
+                  x2: world.x,
+                  y2: world.y,
+                };
+
+          setElements((prev) =>
+            prev.map((item) =>
+              item.id === dragConn.connectorId
+                ? { ...item, payload: nextPayload }
+                : item,
+            ),
+          );
+
+          const now = performance.now();
+          if (now - lastDragEmitAtRef.current >= 33) {
+            lastDragEmitAtRef.current = now;
+            emitElementUpdate(dragConn.connectorId, { payload: nextPayload });
+          }
+        }
         return;
       }
 
-      // Dragging one or multiple selected nodes together
+      // Dragging one or multiple selected nodes together (with ~30fps live broadcast)
       if (dragNodeRef.current) {
         const drag = dragNodeRef.current;
         const dx = (event.clientX - drag.startClientX) / viewport.zoom;
@@ -2263,6 +2560,24 @@ export function InfiniteCanvasStage({
                 : item;
             }),
           );
+        }
+
+        const now = performance.now();
+        if (now - lastDragEmitAtRef.current >= 33) {
+          lastDragEmitAtRef.current = now;
+          for (const item of nextItems) {
+            if (item.kind === "task") {
+              emitTaskUpdate(item.id, {
+                posX: item.latestPosX,
+                posY: item.latestPosY,
+              });
+            } else {
+              emitElementUpdate(item.id, {
+                posX: item.latestPosX,
+                posY: item.latestPosY,
+              });
+            }
+          }
         }
         return;
       }
@@ -2351,16 +2666,26 @@ export function InfiniteCanvasStage({
         return;
       }
 
-      // Freehand drawing
+      // Freehand drawing (with ~30fps live stroke preview broadcast)
       if (activeStrokeRef.current) {
+        const activeStroke = activeStrokeRef.current;
         const world = screenToWorld(localX, localY, viewport);
-        const pts = activeStrokeRef.current.points;
+        const pts = activeStroke.points;
         const prevX = pts[pts.length - 2];
         const prevY = pts[pts.length - 1];
 
         if (Math.hypot(world.x - prevX, world.y - prevY) >= 2 / viewport.zoom) {
           pts.push(world.x, world.y);
           renderStrokesCanvas();
+          emitStrokeLive({
+            strokeId: activeStroke.strokeId,
+            points: pts.slice(0, 4000),
+            color: activeStroke.color,
+            strokeWidth: activeStroke.strokeWidth,
+            ...(activeStroke.opacity < 1
+              ? { opacity: activeStroke.opacity }
+              : {}),
+          });
         }
         return;
       }
@@ -2373,6 +2698,9 @@ export function InfiniteCanvasStage({
     },
     [
       emitCursorMove,
+      emitElementUpdate,
+      emitStrokeLive,
+      emitTaskUpdate,
       eraseStrokeAtWorld,
       renderStrokesCanvas,
       taskCardBoundsList,
@@ -2514,6 +2842,15 @@ export function InfiniteCanvasStage({
               x2,
               y2,
               color: finished.color,
+              ...(finished.curve !== "straight"
+                ? { curve: finished.curve }
+                : {}),
+              ...(finished.lineStyle !== "solid"
+                ? { lineStyle: finished.lineStyle }
+                : {}),
+              ...(finished.arrowHeads !== "end"
+                ? { arrowHeads: finished.arrowHeads }
+                : {}),
             },
             createdAt: now,
             updatedAt: now,
@@ -2528,11 +2865,12 @@ export function InfiniteCanvasStage({
       if (activeStrokeRef.current) {
         const finished = activeStrokeRef.current;
         activeStrokeRef.current = null;
+        emitStrokeLiveEnd(finished.strokeId);
 
         if (finished.points.length >= 2) {
           const now = new Date().toISOString();
           const strokeElement: CanvasElementItem = {
-            id: createElementId(),
+            id: finished.strokeId,
             workspaceId: workspace.id,
             type: "stroke",
             posX: finished.points[0],
@@ -2556,6 +2894,7 @@ export function InfiniteCanvasStage({
     [
       addElement,
       emitElementUpdate,
+      emitStrokeLiveEnd,
       persistUpdate,
       pushHistory,
       renderStrokesCanvas,
@@ -2651,7 +2990,10 @@ export function InfiniteCanvasStage({
     return "cursor-default";
   }, [effectiveTool, isPanningVisual]);
 
-  const gridSpacing = Math.max(10, 22 * viewport.zoom);
+  const canvasBackgroundStyle = useMemo(
+    () => buildCanvasBackgroundStyle(bgPattern, viewport),
+    [bgPattern, viewport],
+  );
 
   const openUploadDialog = useCallback(
     (file: File, screenX: number, screenY: number) => {
@@ -2684,11 +3026,12 @@ export function InfiniteCanvasStage({
 
   const handleFileDragOver = useCallback(
     (event: ReactDragEvent<HTMLDivElement>) => {
+      if (isReadOnly) return;
       if (!Array.from(event.dataTransfer.types).includes("Files")) return;
       event.preventDefault();
       setIsFileDragOver(true);
     },
-    [],
+    [isReadOnly],
   );
 
   const handleFileDragLeave = useCallback(
@@ -2704,6 +3047,7 @@ export function InfiniteCanvasStage({
     (event: ReactDragEvent<HTMLDivElement>) => {
       event.preventDefault();
       setIsFileDragOver(false);
+      if (isReadOnly) return;
 
       const file = event.dataTransfer.files[0];
       const stage = stageRef.current;
@@ -2712,7 +3056,7 @@ export function InfiniteCanvasStage({
       const rect = stage.getBoundingClientRect();
       openUploadDialog(file, event.clientX - rect.left, event.clientY - rect.top);
     },
-    [openUploadDialog],
+    [isReadOnly, openUploadDialog],
   );
 
   const handleConfirmUpload = useCallback(
@@ -2776,25 +3120,30 @@ export function InfiniteCanvasStage({
 
   const handleInsertTemplate = useCallback(
     (templateId: CanvasTemplateId) => {
-      const center = screenToWorld(
-        stageSize.width / 2,
-        stageSize.height / 2,
-        viewport,
+      const origin = getNextSideBySideOrigin(
+        elementsRef.current,
+        taskCardsRef.current.map((card) => ({
+          id: card.id,
+          posX: card.posX,
+          posY: card.posY,
+          subtasksCount: card.subtasks.length,
+        })),
       );
+
       const blueprints = buildCanvasTemplateElements(
         templateId,
-        Math.round(center.x - 390),
-        Math.round(center.y - 170),
+        origin.x,
+        origin.y,
       );
       if (blueprints.length === 0) return;
 
       const now = new Date().toISOString();
       const insertedIds: string[] = [];
+      const createdElements: CanvasElementItem[] = [];
 
       for (const blueprint of blueprints) {
         const id = blueprint.id ?? createElementId();
-        insertedIds.push(id);
-        addElement({
+        const element: CanvasElementItem = {
           id,
           workspaceId: workspace.id,
           type: blueprint.type,
@@ -2803,14 +3152,55 @@ export function InfiniteCanvasStage({
           payload: blueprint.payload,
           createdAt: now,
           updatedAt: now,
-        });
+        };
+        insertedIds.push(id);
+        createdElements.push(element);
+        addElement(element);
       }
 
       setSelectedIds(insertedIds);
       setActiveTool("select");
       setIsTemplatesOpen(false);
+      focusOnCanvasIds(insertedIds, createdElements);
     },
-    [addElement, stageSize.height, stageSize.width, viewport, workspace.id],
+    [addElement, focusOnCanvasIds, workspace.id],
+  );
+
+  const handleApplyBoardTemplate = useCallback(
+    async (templateId: BoardTemplateId) => {
+      const template = getBoardTemplateById(templateId);
+      if (!template) return;
+
+      const origin = getNextSideBySideOrigin(
+        elementsRef.current,
+        taskCardsRef.current.map((card) => ({
+          id: card.id,
+          posX: card.posX,
+          posY: card.posY,
+          subtasksCount: card.subtasks.length,
+        })),
+      );
+
+      for (let idx = 0; idx < template.cards.length; idx += 1) {
+        const cardBlueprint = template.cards[idx];
+        const created = await createManualTask({
+          title: cardBlueprint.title,
+          courseTag: cardBlueprint.courseTag,
+          status: cardBlueprint.status,
+          subtasks: cardBlueprint.subtasks.map((text) => ({
+            id: crypto.randomUUID(),
+            text,
+            done: false,
+          })),
+          posX: origin.x + idx * 344,
+          posY: origin.y,
+        });
+        if (created) {
+          emitTaskCreate(created);
+        }
+      }
+    },
+    [createManualTask, emitTaskCreate],
   );
 
   const selectedConnectorInfo = useMemo(() => {
@@ -2940,16 +3330,12 @@ export function InfiniteCanvasStage({
                 {workspaceTitle}
               </h1>
             )}
-            <div className="flex items-center gap-2 text-[11px] text-zinc-500">
-              <span className="truncate">{user.name}</span>
-              <span aria-hidden="true">·</span>
+            <div className="flex items-center gap-2 text-[11px] text-zinc-400">
               <span
                 className={`inline-flex shrink-0 items-center gap-1 ${
                   combinedSaveStatus === "error"
                     ? "text-red-600"
-                    : combinedSaveStatus === "saving"
-                      ? "text-zinc-500"
-                      : "text-emerald-700"
+                    : "text-zinc-400"
                 }`}
               >
                 {combinedSaveStatus === "saving" && (
@@ -2971,17 +3357,12 @@ export function InfiniteCanvasStage({
                   </>
                 )}
               </span>
-              {realtimeStatus === "connected" && (
+              {isReadOnly && (
                 <>
                   <span aria-hidden="true">·</span>
-                  <span
-                    title={`${onlineUsers.length} pengguna aktif di ruang kerja ini`}
-                    className="inline-flex shrink-0 items-center gap-1 font-medium text-emerald-700 tabular-nums"
-                  >
-                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                    <span>
-                      Live{onlineUsers.length > 1 ? ` (${onlineUsers.length})` : ""}
-                    </span>
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded bg-amber-50 px-1.5 py-0.25 font-medium text-amber-700">
+                    <Eye className="h-3 w-3" />
+                    <span>Hanya Lihat</span>
                   </span>
                 </>
               )}
@@ -3040,14 +3421,14 @@ export function InfiniteCanvasStage({
             </button>
           </div>
 
-          {/* Overlapping Member Avatar Stack */}
+          {/* Overlapping Member Avatar Stack (hidden on small mobile; accessible inside Share modal) */}
           <button
             type="button"
             onClick={() => setIsMembersOpen((prev) => !prev)}
             title={`${workspaceMembers.length} anggota bergabung`}
             aria-label="Lihat daftar anggota kanvas"
             aria-expanded={isMembersOpen}
-            className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border px-2 text-xs font-medium tabular-nums transition-colors ${
+            className={`hidden h-8 cursor-pointer items-center gap-1.5 rounded-lg border px-2 text-xs font-medium tabular-nums transition-colors sm:inline-flex ${
               isMembersOpen
                 ? "border-indigo-300 bg-indigo-50 text-indigo-700"
                 : "border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50"
@@ -3131,18 +3512,57 @@ export function InfiniteCanvasStage({
                         {member.name}
                       </span>
                     </div>
-                    <span className="shrink-0 rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-500">
+                    <span
+                      className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium ${
+                        member.accessRole === "viewer"
+                          ? "bg-amber-50 text-amber-700"
+                          : "bg-zinc-100 text-zinc-500"
+                      }`}
+                    >
                       {member.accessRole === "creator"
-                        ? "Pembuat"
-                        : "Kolaborator"}
+                        ? "Pemilik"
+                        : member.accessRole === "viewer"
+                          ? "Hanya Lihat"
+                          : "Editor"}
                     </span>
                   </li>
                 ))}
               </ul>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsMembersOpen(false);
+                  setIsShareModalOpen(true);
+                }}
+                className="mt-2.5 flex h-8 w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-zinc-200 bg-zinc-50 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-100 hover:text-zinc-900"
+              >
+                <Share2 className="h-3.5 w-3.5 text-indigo-600" />
+                <span>{isCreator ? "Kelola akses & undang..." : "Lihat akses & link..."}</span>
+              </button>
             </div>
           )}
 
-          <ShareLinkButton shareToken={workspace.shareToken} />
+          <button
+            type="button"
+            onClick={() => {
+              setIsMembersOpen(false);
+              setIsShareModalOpen(true);
+            }}
+            aria-label="Bagikan kanvas"
+            title={
+              workspaceMeta.linkShareEnabled
+                ? "Bagikan kanvas & kelola akses anggota"
+                : "Akses link dibatasi — kelola anggota"
+            }
+            className="inline-flex h-9 w-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-indigo-600 text-xs font-medium text-white transition-colors hover:bg-indigo-700 sm:h-8 sm:w-auto sm:px-3"
+          >
+            {workspaceMeta.linkShareEnabled ? (
+              <Share2 className="h-3.5 w-3.5" />
+            ) : (
+              <Lock className="h-3.5 w-3.5" />
+            )}
+            <span className="hidden sm:inline">Bagikan</span>
+          </button>
         </div>
       </header>
 
@@ -3166,16 +3586,7 @@ export function InfiniteCanvasStage({
           onPointerUp={handleStagePointerUp}
           onPointerCancel={handleStagePointerUp}
           className={`absolute inset-0 overflow-hidden touch-none ${stageCursorClass}`}
-          style={
-            showGrid
-              ? {
-                  backgroundImage:
-                    "radial-gradient(circle, rgba(161, 161, 170, 0.34) 1px, transparent 1px)",
-                  backgroundSize: `${gridSpacing}px ${gridSpacing}px`,
-                  backgroundPosition: `${viewport.x}px ${viewport.y}px`,
-                }
-              : undefined
-          }
+          style={canvasBackgroundStyle}
         >
           {/* Connector Canvas Layer (behind cards so arrows never bleed over overlapping Task Cards) */}
           <canvas
@@ -3192,8 +3603,10 @@ export function InfiniteCanvasStage({
             className="pointer-events-none absolute top-0 left-0 h-0 w-0"
           >
             {elements.map((element) => {
+              const isEraserAll =
+                effectiveTool === "eraser" && eraserMode === "all";
               const nodePointerClass =
-                effectiveTool === "select" || effectiveTool === "eraser"
+                effectiveTool === "select" || isEraserAll
                   ? "pointer-events-auto"
                   : "pointer-events-none";
 
@@ -3207,7 +3620,7 @@ export function InfiniteCanvasStage({
                       isSelected={selectedIdSet.has(element.id)}
                       showActionBar={selectedIds.length === 1}
                       isInteractive={effectiveTool === "select"}
-                      isEraser={effectiveTool === "eraser"}
+                      isEraser={isEraserAll}
                       autoFocus={newlyCreatedId === element.id}
                       onSelect={() => {
                         if (!selectedIdSet.has(element.id)) {
@@ -3238,7 +3651,7 @@ export function InfiniteCanvasStage({
                       isSelected={selectedIdSet.has(element.id)}
                       showActionBar={selectedIds.length === 1}
                       isInteractive={effectiveTool === "select"}
-                      isEraser={effectiveTool === "eraser"}
+                      isEraser={isEraserAll}
                       autoFocus={newlyCreatedId === element.id}
                       onSelect={() => {
                         if (!selectedIdSet.has(element.id)) {
@@ -3474,18 +3887,23 @@ export function InfiniteCanvasStage({
               onAddStickyHere={() => {
                 const now = new Date().toISOString();
                 const id = createElementId();
+                const height =
+                  stickyVariant === "pill" ? 96 : DEFAULT_STICKY_HEIGHT;
                 addElement({
                   id,
                   workspaceId: workspace.id,
                   type: "sticky",
                   posX: contextMenu.worldX - DEFAULT_STICKY_WIDTH / 2,
-                  posY: contextMenu.worldY - DEFAULT_STICKY_HEIGHT / 2,
+                  posY: contextMenu.worldY - height / 2,
                   payload: {
                     kind: "sticky",
                     content: "",
                     color: stickyColor,
+                    ...(stickyVariant !== "classic"
+                      ? { variant: stickyVariant }
+                      : {}),
                     width: DEFAULT_STICKY_WIDTH,
-                    height: DEFAULT_STICKY_HEIGHT,
+                    height,
                   },
                   createdAt: now,
                   updatedAt: now,
@@ -3575,30 +3993,21 @@ export function InfiniteCanvasStage({
                 <p className="text-sm font-medium text-zinc-500">
                   Kanvas masih kosong
                 </p>
-                <p className="mt-1 text-xs leading-relaxed text-zinc-400">
-                  Pilih alat{" "}
-                  <span className="font-medium text-zinc-600">Coret (P)</span>,{" "}
-                  <span className="font-medium text-zinc-600">Teks (T)</span>,
-                  atau{" "}
-                  <span className="font-medium text-zinc-600">
-                    Sticky Note (S)
-                  </span>{" "}
-                  untuk mulai. Geser dengan{" "}
-                  <span className="font-medium text-zinc-600">Select (V)</span>{" "}
-                  untuk blok beberapa objek, tahan{" "}
-                  <span className="font-medium text-zinc-600">Space</span> untuk
-                  pan.
+                <p className="mt-1 text-xs text-zinc-400">
+                  {isReadOnly
+                    ? "Belum ada catatan atau kartu tugas di kanvas ini."
+                    : "Pilih alat di kiri, drop file PDF, atau tempel teks untuk mulai."}
                 </p>
               </div>
             </div>
           )}
         </div>
 
-        {/* Selected Connector Edit Pill (Color, Label, Delete) */}
+        {/* Selected Connector Edit Pill (Color, Curve, Line Style, Arrow Heads, Label, Delete) */}
         {selectedConnectorInfo && (
           <div
             onPointerDown={(event) => event.stopPropagation()}
-            className="animate-modal-in absolute top-3 left-1/2 z-20 flex max-w-[calc(100vw-24px)] -translate-x-1/2 items-center gap-2 rounded-xl border border-zinc-200 bg-white/95 px-3 py-1.5 text-xs shadow-sm backdrop-blur-xs sm:top-4"
+            className="animate-modal-in absolute top-3 left-1/2 z-20 flex max-w-[calc(100vw-24px)] -translate-x-1/2 flex-wrap items-center justify-center gap-2 rounded-xl border border-zinc-200 bg-white/95 px-3 py-1.5 text-xs shadow-sm backdrop-blur-xs sm:top-4 sm:flex-nowrap"
           >
             <div className="flex items-center gap-1.5">
               {INK_COLORS.map((color) => (
@@ -3652,6 +4061,41 @@ export function InfiniteCanvasStage({
                 }
               />
             </div>
+
+            <div className="h-4 w-px bg-zinc-200" aria-hidden="true" />
+
+            <ConnectorStyleControls
+              compact
+              curve={selectedConnectorInfo.element.payload.curve ?? "straight"}
+              lineStyle={
+                selectedConnectorInfo.element.payload.lineStyle ?? "solid"
+              }
+              arrowHeads={
+                selectedConnectorInfo.element.payload.arrowHeads ?? "end"
+              }
+              onChangeCurve={(curve) =>
+                updateElementPayload(
+                  selectedConnectorInfo.element.id,
+                  { ...selectedConnectorInfo.element.payload, curve },
+                  0,
+                )
+              }
+              onChangeLineStyle={(lineStyle) =>
+                updateElementPayload(
+                  selectedConnectorInfo.element.id,
+                  { ...selectedConnectorInfo.element.payload, lineStyle },
+                  0,
+                )
+              }
+              onChangeArrowHeads={(arrowHeads) =>
+                updateElementPayload(
+                  selectedConnectorInfo.element.id,
+                  { ...selectedConnectorInfo.element.payload, arrowHeads },
+                  0,
+                )
+              }
+            />
+
             <div className="h-4 w-px bg-zinc-200" aria-hidden="true" />
             <input
               type="text"
@@ -3663,9 +4107,9 @@ export function InfiniteCanvasStage({
                   label: event.target.value,
                 })
               }
-              placeholder="Label panah..."
+              placeholder="Label..."
               aria-label="Label panah penghubung"
-              className="h-7 w-32 rounded-md border border-zinc-200 bg-zinc-50 px-2 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-indigo-500 focus:bg-white focus:outline-none sm:w-40"
+              className="h-7 w-24 rounded-md border border-zinc-200 bg-zinc-50 px-2 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-indigo-500 focus:bg-white focus:outline-none sm:w-32"
             />
             <button
               type="button"
@@ -3741,48 +4185,66 @@ export function InfiniteCanvasStage({
           </div>
         )}
 
-        {/* Responsive Floating Toolbar (outside stageRef so pointer capture never blocks clicks) */}
-        <CanvasToolbar
-          activeTool={effectiveTool}
-          onSelectTool={(tool) => {
-            setActiveTool(tool);
-            setIsTemplatesOpen(false);
-            if (tool !== "select") {
-              setSelectedIds([]);
-            }
-          }}
-          inkColor={inkColor}
-          onChangeInkColor={setInkColor}
-          highlighterColor={highlighterColor}
-          onChangeHighlighterColor={setHighlighterColor}
-          strokeWidth={strokeWidth}
-          onChangeStrokeWidth={setStrokeWidth}
-          stickyColor={stickyColor}
-          onChangeStickyColor={setStickyColor}
-          textSize={textSize}
-          onChangeTextSize={setTextSize}
-          canUndo={undoStack.length > 0}
-          canRedo={redoStack.length > 0}
-          onUndo={handleUndo}
-          onRedo={handleRedo}
-          isTemplatesOpen={isTemplatesOpen}
-          onToggleTemplates={() => setIsTemplatesOpen((prev) => !prev)}
-          onCreateTaskClick={() => {
-            setIsTemplatesOpen(false);
-            clearTaskError();
-            setIsManualTaskOpen(true);
-          }}
-          onUploadClick={() => {
-            setIsTemplatesOpen(false);
-            fileInputRef.current?.click();
-          }}
-          isKarsaAiOpen={isKarsaAiOpen}
-          onKarsaAiClick={() => {
-            setIsTemplatesOpen(false);
-            clearAgentError();
-            setIsKarsaAiOpen((prev) => !prev);
-          }}
-        />
+        {/* Responsive Floating Toolbar (hidden in read-only Viewer mode) */}
+        {!isReadOnly && (
+          <CanvasToolbar
+            activeTool={effectiveTool}
+            onSelectTool={(tool) => {
+              setActiveTool(tool);
+              setIsTemplatesOpen(false);
+              if (tool !== "select") {
+                setSelectedIds([]);
+              }
+            }}
+            inkColor={inkColor}
+            onChangeInkColor={setInkColor}
+            highlighterColor={highlighterColor}
+            onChangeHighlighterColor={setHighlighterColor}
+            highlighterWidth={highlighterWidth}
+            onChangeHighlighterWidth={setHighlighterWidth}
+            strokeWidth={strokeWidth}
+            onChangeStrokeWidth={setStrokeWidth}
+            stickyColor={stickyColor}
+            onChangeStickyColor={setStickyColor}
+            stickyVariant={stickyVariant}
+            onChangeStickyVariant={setStickyVariant}
+            textSize={textSize}
+            onChangeTextSize={setTextSize}
+            connectorCurve={connectorCurve}
+            onChangeConnectorCurve={setConnectorCurve}
+            connectorLineStyle={connectorLineStyle}
+            onChangeConnectorLineStyle={setConnectorLineStyle}
+            connectorArrowHeads={connectorArrowHeads}
+            onChangeConnectorArrowHeads={setConnectorArrowHeads}
+            eraserMode={eraserMode}
+            onChangeEraserMode={setEraserMode}
+            strokeCount={strokes.length}
+            totalItemCount={elements.length + taskCards.length}
+            onClearAllStrokes={handleClearAllStrokes}
+            onClearEntireCanvas={handleClearEntireCanvas}
+            canUndo={undoStack.length > 0}
+            canRedo={redoStack.length > 0}
+            onUndo={handleUndo}
+            onRedo={handleRedo}
+            isTemplatesOpen={isTemplatesOpen}
+            onToggleTemplates={() => setIsTemplatesOpen((prev) => !prev)}
+            onCreateTaskClick={() => {
+              setIsTemplatesOpen(false);
+              clearTaskError();
+              setIsManualTaskOpen(true);
+            }}
+            onUploadClick={() => {
+              setIsTemplatesOpen(false);
+              fileInputRef.current?.click();
+            }}
+            isKarsaAiOpen={isKarsaAiOpen}
+            onKarsaAiClick={() => {
+              setIsTemplatesOpen(false);
+              clearAgentError();
+              setIsKarsaAiOpen((prev) => !prev);
+            }}
+          />
+        )}
 
         {/* Insert Study Template Popover */}
         {isTemplatesOpen && (
@@ -3803,17 +4265,10 @@ export function InfiniteCanvasStage({
                 <X className="h-3.5 w-3.5" />
               </button>
             </div>
-            <div className="space-y-1.5">
+            <div className="max-h-[60dvh] space-y-1.5 overflow-y-auto pr-0.5">
               {CANVAS_TEMPLATE_LIST.filter((t) => t.id !== "blank").map(
                 (template) => {
-                  const Icon =
-                    template.id === "group_task"
-                      ? Users
-                      : template.id === "lecture_notes"
-                        ? BookOpen
-                        : template.id === "mindmap"
-                          ? GitBranch
-                          : ClipboardCheck;
+                  const Icon = TEMPLATE_ICON_MAP[template.id];
                   return (
                     <button
                       key={template.id}
@@ -3872,7 +4327,10 @@ export function InfiniteCanvasStage({
           <div className="absolute inset-0 z-25 bg-zinc-50">
             <TaskBoardView
               taskCards={taskCards}
+              members={workspaceMembers}
+              currentUserName={user.name}
               isKarsaAiOpen={isKarsaAiOpen}
+              readOnly={isReadOnly}
               onUpdateTask={(taskId, patch) =>
                 void syncUpdateTask(taskId, patch)
               }
@@ -3880,6 +4338,38 @@ export function InfiniteCanvasStage({
                 setSelectedIds((prev) => prev.filter((id) => id !== taskId));
                 void syncDeleteTask(taskId);
               }}
+              onQuickCreateTask={async (input) => {
+                const pos = getNextTaskPosition();
+                const created = await createManualTask({
+                  title: input.title,
+                  status: input.status,
+                  courseTag: input.courseTag,
+                  subtasks: [],
+                  ...pos,
+                });
+                if (!created) return false;
+                emitTaskCreate(created);
+                return true;
+              }}
+              onDuplicateTask={async (card) => {
+                const baseTitle = card.title.slice(0, 148).trim();
+                const created = await createManualTask({
+                  title: `${baseTitle} (Salinan)`,
+                  courseTag: card.courseTag,
+                  deadline: card.deadline,
+                  status: card.status,
+                  subtasks: card.subtasks.map((sub) => ({
+                    ...sub,
+                    id: crypto.randomUUID(),
+                  })),
+                  posX: card.posX + 36,
+                  posY: card.posY + 36,
+                });
+                if (created) {
+                  emitTaskCreate(created);
+                }
+              }}
+              onApplyBoardTemplate={handleApplyBoardTemplate}
               onFocusCardInCanvas={(taskId) => {
                 setViewMode("canvas");
                 selectSingle(taskId);
@@ -3994,153 +4484,56 @@ export function InfiniteCanvasStage({
           />
         )}
 
-        {/* Zoom, Fit & Fullscreen Controls Pill */}
-        <div
-          onPointerDown={(event) => event.stopPropagation()}
-          className="absolute top-3 right-3 z-20 flex items-center gap-0.5 rounded-xl border border-zinc-200 bg-white/95 p-1 shadow-xs backdrop-blur-xs sm:top-auto sm:right-4 sm:bottom-4"
-        >
-          <button
-            type="button"
-            disabled={viewport.zoom <= MIN_ZOOM + 0.001}
-            onClick={() => handleZoomStep(-1)}
-            title="Perkecil (Ctrl+-)"
-            aria-label="Perkecil zoom"
-            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-900 disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-zinc-600"
-          >
-            <Minus className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={handleResetZoom100}
-            title="Reset zoom ke 100% (Ctrl+0)"
-            className="h-8 min-w-[52px] cursor-pointer rounded-lg px-2 text-xs font-medium tabular-nums text-zinc-700 transition-colors hover:bg-zinc-100"
-          >
-            {Math.round(viewport.zoom * 100)}%
-          </button>
-          <button
-            type="button"
-            disabled={viewport.zoom >= MAX_ZOOM - 0.001}
-            onClick={() => handleZoomStep(1)}
-            title="Perbesar (Ctrl++)"
-            aria-label="Perbesar zoom"
-            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-900 disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-zinc-600"
-          >
-            <Plus className="h-3.5 w-3.5" />
-          </button>
-          <div className="mx-0.5 h-4 w-px bg-zinc-200" aria-hidden="true" />
-          <button
-            type="button"
-            onClick={() => setShowGrid((prev) => !prev)}
-            title={showGrid ? "Sembunyikan grid titik" : "Tampilkan grid titik"}
-            aria-label={showGrid ? "Sembunyikan grid" : "Tampilkan grid"}
-            aria-pressed={showGrid}
-            className={`flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg transition-colors ${
-              showGrid
-                ? "text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
-                : "bg-indigo-50 text-indigo-600 hover:bg-indigo-100"
-            }`}
-          >
-            <Grid3x3 className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            disabled={elements.length === 0 && taskCards.length === 0}
-            onClick={handleExportCanvasPng}
-            title="Ekspor kanvas ke gambar PNG (2x)"
-            aria-label="Ekspor kanvas ke PNG"
-            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900 disabled:cursor-not-allowed disabled:opacity-35"
-          >
-            <Download className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={handleFitToContent}
-            title="Sesuaikan seluruh isi kanvas (F)"
-            aria-label="Sesuaikan isi kanvas"
-            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900"
-          >
-            <Scan className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={() => void handleToggleFullscreen()}
-            title={isFullscreen ? "Keluar layar penuh (Esc)" : "Mode layar penuh"}
-            aria-label={isFullscreen ? "Keluar layar penuh" : "Mode layar penuh"}
-            aria-pressed={isFullscreen}
-            className={`flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg transition-colors ${
-              isFullscreen
-                ? "bg-indigo-50 text-indigo-600 hover:bg-indigo-100"
-                : "text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
-            }`}
-          >
-            {isFullscreen ? (
-              <Minimize2 className="h-3.5 w-3.5" />
-            ) : (
-              <Maximize2 className="h-3.5 w-3.5" />
-            )}
-          </button>
-          <button
-            type="button"
-            onClick={() => setIsShortcutsOpen((prev) => !prev)}
-            title="Pintasan keyboard (?)"
-            aria-label="Pintasan keyboard"
-            aria-expanded={isShortcutsOpen}
-            className={`flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg transition-colors ${
-              isShortcutsOpen
-                ? "bg-indigo-50 text-indigo-600 hover:bg-indigo-100"
-                : "text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
-            }`}
-          >
-            <HelpCircle className="h-3.5 w-3.5" />
-          </button>
-        </div>
-
-        {/* Keyboard Shortcuts Popover */}
-        {isShortcutsOpen && (
-          <div
-            onPointerDown={(event) => event.stopPropagation()}
-            className="animate-modal-in absolute top-14 right-3 z-30 w-64 rounded-xl border border-zinc-200 bg-white/95 p-3.5 text-xs shadow-md backdrop-blur-xs sm:top-auto sm:right-4 sm:bottom-16"
-          >
-            <div className="mb-2 flex items-center justify-between">
-              <span className="font-semibold text-zinc-900">
-                Pintasan Keyboard
-              </span>
-              <button
-                type="button"
-                onClick={() => setIsShortcutsOpen(false)}
-                aria-label="Tutup pintasan"
-                className="flex h-6 w-6 cursor-pointer items-center justify-center rounded text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            </div>
-            <dl className="space-y-1.5 text-zinc-600">
-              {[
-                ["Select / Blok", "V"],
-                ["Geser Kanvas", "H / Space"],
-                ["Coret / Stabilo", "P / M"],
-                ["Panah / Hapus", "C / E"],
-                ["Teks / Sticky", "T / S"],
-                ["Pilih Semua", "Ctrl + A"],
-                ["Salin / Tempel", "Ctrl + C / V"],
-                ["Duplikat", "Ctrl + D"],
-                ["Geser Presisi", "↑ ↓ ← →"],
-                ["Hapus Terpilih", "Del"],
-                ["Undo / Redo", "Ctrl + Z / Shift+Z"],
-                ["Fit / Reset Zoom", "F / Ctrl + 0"],
-              ].map(([label, keys]) => (
-                <div
-                  key={label}
-                  className="flex items-center justify-between gap-2"
-                >
-                  <span>{label}</span>
-                  <kbd className="rounded border border-zinc-200 bg-zinc-50 px-1.5 py-0.5 font-mono text-[10px] font-medium text-zinc-700">
-                    {keys}
-                  </kbd>
-                </div>
-              ))}
-            </dl>
-          </div>
+        <CanvasZoomControls
+          zoom={viewport.zoom}
+          bgPattern={bgPattern}
+          hasContent={elements.length > 0 || taskCards.length > 0}
+          isFullscreen={isFullscreen}
+          isExportMenuOpen={isExportMenuOpen}
+          isShortcutsOpen={isShortcutsOpen}
+          markdownCopied={markdownCopied}
+          onZoomStep={handleZoomStep}
+          onResetZoom100={handleResetZoom100}
+          onCycleBgPattern={() =>
+            setBgPattern((prev) => cycleCanvasBgPattern(prev))
+          }
+          onToggleExportMenu={() => {
+            setIsShortcutsOpen(false);
+            setIsExportMenuOpen((prev) => !prev);
+          }}
+          onCloseExportMenu={() => setIsExportMenuOpen(false)}
+          onExportPng={handleExportCanvasPng}
+          onExportPdfPrint={handleExportPdfPrint}
+          onExportMarkdown={handleExportMarkdown}
+          onCopyMarkdown={() => void handleCopyMarkdown()}
+          onFitToContent={handleFitToContent}
+          onToggleFullscreen={() => void handleToggleFullscreen()}
+          onToggleShortcuts={() => {
+            setIsExportMenuOpen(false);
+            setIsShortcutsOpen((prev) => !prev);
+          }}
+          onCloseShortcuts={() => setIsShortcutsOpen(false)}
+        />
+        {isShareModalOpen && (
+          <ShareWorkspaceModal
+            workspace={{ ...workspaceMeta, title: workspaceTitle }}
+            currentUserId={user.id}
+            members={workspaceMembers}
+            onlineUserIds={onlineUserIdSet}
+            onClose={() => setIsShareModalOpen(false)}
+            onWorkspaceChange={(nextWorkspace) => {
+              setWorkspaceMeta(nextWorkspace);
+              setWorkspaceTitle(nextWorkspace.title);
+              setDraftWorkspaceTitle(nextWorkspace.title);
+            }}
+            onMembersChange={(nextMembers) => {
+              setSyncedMembers(nextMembers);
+            }}
+            onSelfLeave={() => {
+              setIsShareModalOpen(false);
+              router.push("/dashboard");
+            }}
+          />
         )}
       </div>
     </div>

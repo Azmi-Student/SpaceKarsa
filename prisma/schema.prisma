@@ -14,6 +14,7 @@ datasource db {
 enum WorkspaceRole {
   creator
   collaborator
+  viewer
 }
 
 enum CanvasElementType {
@@ -62,12 +63,14 @@ model User {
 }
 
 model Workspace {
-  id         String   @id @default(uuid()) @db.Uuid
-  ownerId    String   @map("owner_id") @db.Uuid
-  title      String
-  shareToken String   @unique @map("share_token")
-  createdAt  DateTime @default(now()) @map("created_at")
-  updatedAt  DateTime @updatedAt @map("updated_at")
+  id               String        @id @default(uuid()) @db.Uuid
+  ownerId          String        @map("owner_id") @db.Uuid
+  title            String
+  shareToken       String        @unique @map("share_token")
+  linkShareEnabled Boolean       @default(true) @map("link_share_enabled")
+  linkShareRole    WorkspaceRole @default(collaborator) @map("link_share_role")
+  createdAt        DateTime      @default(now()) @map("created_at")
+  updatedAt        DateTime      @updatedAt @map("updated_at")
 
   owner          User              @relation("WorkspaceOwner", fields: [ownerId], references: [id], onDelete: Cascade)
   members        WorkspaceMember[]

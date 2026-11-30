@@ -1,7 +1,12 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { requirePageUser } from "@/modules/auth/auth.service";
 import { DashboardShell } from "@/modules/workspaces/components/DashboardShell";
 import { listUserWorkspaces } from "@/modules/workspaces/workspaces.service";
+
+export const metadata: Metadata = {
+  title: "Dashboard",
+};
 
 async function DashboardDataLoader() {
   const user = await requirePageUser("/dashboard");

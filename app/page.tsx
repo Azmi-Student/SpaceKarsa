@@ -1,10 +1,10 @@
 import {
   ArrowRight,
-  CheckSquare,
+  Columns3,
   FileUp,
   Layers,
-  Mic,
   Users,
+  Wand2,
 } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -16,30 +16,30 @@ import { getCurrentUser } from "@/modules/auth/auth.service";
 const CORE_CAPABILITIES = [
   {
     code: "Infinite Canvas",
-    title: "Ruang kerja visual tanpa batas",
+    title: "Papan tulis visual bergaya buku kuliah",
     description:
-      "Pan dan zoom bebas dengan menu alat cardless rata kiri. Buat coretan tangan, catatan teks, dan sticky note secara responsif di laptop maupun ponsel.",
+      "Pan dan zoom bebas di atas kertas kotak, garis buku, atau polos. Lengkapi catatan dengan coretan tangan, stabilo, sticky note, panah berlabel, dan 9 template belajar siap pakai.",
     icon: Layers,
   },
   {
-    code: "Smart Input",
-    title: "Tangkap tugas lewat suara, kamera, atau PDF",
+    code: "Karsa AI",
+    title: "Ubah PDF, catatan, dan instruksi jadi rencana kerja",
     description:
-      "Ucapkan perintah suara, potret catatan papan tulis atau buku teks langsung dari kamera HP, atau drop file PDF soal tanpa perlu mengetik ulang.",
-    icon: Mic,
+      "Drop materi atau soal kuliah, lalu minta Karsa AI menyusun mindmap berpanah, merangkum isi papan, atau memecah instruksi menjadi kartu tugas terstruktur lengkap dengan checklist.",
+    icon: Wand2,
   },
   {
-    code: "Task & Referensi",
-    title: "Kartu tugas terstruktur dan rujukan halaman otomatis",
+    code: "Kanvas & Board",
+    title: "Sinkron dua arah antara Kanvas dan papan Kanban",
     description:
-      "Teks hasil ekstraksi diubah menjadi Actionable Task Card lengkap dengan checklist sub-task, lalu ditautkan langsung ke halaman slide kuliah yang relevan di ruang kerjamu.",
-    icon: CheckSquare,
+      "Beralih instan antara papan visual bebas dan tampilan Board 3 kolom (To Do, Proses, Selesai) dengan tenggat waktu, pembagian anggota, serta ekspor PNG, PDF, dan Markdown.",
+    icon: Columns3,
   },
   {
     code: "Kolaborasi",
-    title: "Kerja kelompok real-time lewat satu Share Link",
+    title: "Kerja kelompok real-time dengan kontrol akses penuh",
     description:
-      "Undang teman sekelompok tanpa perlu konfigurasi rumit. Pantau kursor anggota, coret pembahasan soal, dan centang progres bersama dengan auto-save.",
+      "Lihat live cursor, pergerakan kartu, dan coretan teman secara langsung tanpa refresh. Undang lewat email atau Share Link dengan pengaturan peran Editor dan Hanya Lihat.",
     icon: Users,
   },
 ] as const;
@@ -47,21 +47,21 @@ const CORE_CAPABILITIES = [
 const WORKFLOW_STEPS = [
   {
     number: "01",
-    title: "Drop slide atau modul kuliah",
+    title: "Mulai dari template atau drop materi PDF",
     description:
-      "Jatuhkan file PDF materi ke kanvas agar SpaceKarsa mengindeks potongan teks per halaman sebagai referensi khusus ruang kerja tersebut.",
+      "Pilih salah satu dari 9 template kuliah (Mindmap, Cornell Notes, Flowchart, SWOT) atau jatuhkan file PDF/teks materi dan soal langsung ke ruang kerja.",
   },
   {
     number: "02",
-    title: "Masukkan soal atau instruksi tugas",
+    title: "Susun catatan & pecah tugas bersama Karsa AI",
     description:
-      "Gunakan Voice Command, Camera Scan dari ponsel, atau drop dokumen soal untuk membentuk kartu tugas dengan sub-task dan tenggat waktu.",
+      "Bangun peta konsep berpanah, ubah soal menjadi Actionable Task Card berisi sub-task dan tenggat waktu, lalu pantau progresnya di tampilan Kanvas maupun Board.",
   },
   {
     number: "03",
-    title: "Diskusi dan selesaikan bersama tim",
+    title: "Kolaborasi live & ekspor hasil diskusi tim",
     description:
-      "Salin Share Link ke grup kelompok. Semua anggota langsung melihat kartu tugas, halaman materi terkait, dan progres checklist di satu papan.",
+      "Bagikan lewat email atau Share Link, coret dan geser rencana kerja bersama secara real-time, lalu ekspor hasil akhir ke gambar PNG, PDF siap cetak, atau Markdown.",
   },
 ] as const;
 
@@ -146,7 +146,7 @@ export default function HomePage() {
 
       <main className="flex-1">
         {/* Hero Section */}
-        <section className="mx-auto w-full max-w-6xl px-4 pt-16 pb-24 sm:px-6 sm:pt-32 sm:pb-36">
+        <section className="mx-auto w-full max-w-6xl px-4 pt-28 pb-36 sm:px-6 sm:pt-44 sm:pb-52">
           <div className="animate-fade-up mx-auto max-w-3xl text-center">
             <h1 className="text-balance text-3xl font-semibold tracking-tight text-zinc-900 sm:text-5xl sm:leading-[1.1]">
               Satu kanvas belajar untuk tugas, catatan, dan kerja kelompok
@@ -154,12 +154,12 @@ export default function HomePage() {
             </h1>
 
             <p className="mx-auto mt-6 max-w-2xl text-pretty text-base leading-relaxed text-zinc-600 sm:text-lg">
-              Berhenti berpindah antara daftar tugas, dokumen slide kuliah, dan
-              coretan kertas. Ubah suara, foto soal, dan PDF menjadi kartu tugas
-              terstruktur yang langsung terhubung ke halaman materi relevan.
+              Menyatukan papan tulis visual, papan tugas Kanban, dokumen kuliah,
+              dan Karsa AI dalam satu ruang kerja real-time — supaya tugas
+              kelompok selesai tanpa pindah-pindah aplikasi.
             </p>
 
-            <div className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
+            <div className="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row">
               <TryDemoButton
                 label="Coba Mode Demo"
                 size="lg"
@@ -175,7 +175,7 @@ export default function HomePage() {
           </div>
 
           {/* Product Preview */}
-          <div className="animate-fade-up-delay mt-20 sm:mt-24">
+          <div className="animate-fade-up-delay mt-28 sm:mt-36">
             <CanvasPreview />
           </div>
         </section>
@@ -183,7 +183,7 @@ export default function HomePage() {
         {/* Core Capabilities (Cardless Hairline Grid) */}
         <section
           id="fitur"
-          className="border-t border-zinc-200/80 bg-zinc-50/50 py-28 sm:py-36"
+          className="border-t border-zinc-200/80 bg-zinc-50/50 py-40 sm:py-56"
         >
           <div className="mx-auto w-full max-w-6xl px-4 sm:px-6">
             <div className="max-w-xl">
@@ -197,7 +197,7 @@ export default function HomePage() {
               </p>
             </div>
 
-            <div className="mt-16 grid grid-cols-1 gap-x-14 gap-y-12 border-t border-zinc-200/80 pt-14 md:grid-cols-2">
+            <div className="mt-24 grid grid-cols-1 gap-x-16 gap-y-16 border-t border-zinc-200/80 pt-20 md:grid-cols-2">
               {CORE_CAPABILITIES.map((item) => {
                 const Icon = item.icon;
                 return (
@@ -223,14 +223,14 @@ export default function HomePage() {
         {/* 3-Step Workflow Section */}
         <section
           id="alur-kerja"
-          className="border-t border-zinc-200/80 py-28 sm:py-36"
+          className="border-t border-zinc-200/80 py-40 sm:py-56"
         >
           <div className="mx-auto w-full max-w-6xl px-4 sm:px-6">
             <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
               <div className="max-w-xl">
                 <h2 className="text-balance text-2xl font-semibold tracking-tight text-zinc-900 sm:text-3xl">
-                  Dari foto soal dan slide PDF ke progres tugas dalam hitungan
-                  detik.
+                  Dari slide kuliah dan diskusi kelompok ke papan kerja yang
+                  rapi dalam hitungan detik.
                 </h2>
               </div>
               <span className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-500">
@@ -239,11 +239,11 @@ export default function HomePage() {
               </span>
             </div>
 
-            <div className="mt-16 grid grid-cols-1 gap-10 md:grid-cols-3">
+            <div className="mt-24 grid grid-cols-1 gap-14 md:grid-cols-3">
               {WORKFLOW_STEPS.map((step) => (
                 <div
                   key={step.number}
-                  className="border-t border-zinc-200 pt-6"
+                  className="border-t border-zinc-200 pt-8"
                 >
                   <span className="text-xs font-semibold tabular-nums text-indigo-600">
                     {step.number}
@@ -261,7 +261,7 @@ export default function HomePage() {
         </section>
 
         {/* Bottom CTA */}
-        <section className="border-t border-zinc-200/80 bg-zinc-50/70 py-24 sm:py-28">
+        <section className="border-t border-zinc-200/80 bg-zinc-50/70 py-36 sm:py-48">
           <div className="mx-auto flex w-full max-w-6xl flex-col items-start justify-between gap-6 px-4 sm:px-6 md:flex-row md:items-center">
             <div className="max-w-xl">
               <h2 className="text-balance text-xl font-semibold tracking-tight text-zinc-900 sm:text-2xl">
@@ -291,11 +291,10 @@ export default function HomePage() {
 
       {/* Minimal Footer */}
       <footer className="border-t border-zinc-200/80 bg-white">
-        <div className="mx-auto flex w-full max-w-6xl flex-col items-start justify-between gap-4 px-4 py-8 sm:flex-row sm:items-center sm:px-6">
+        <div className="mx-auto flex w-full max-w-6xl flex-col items-start justify-between gap-4 px-4 py-12 sm:flex-row sm:items-center sm:px-6">
           <BrandMark size="sm" />
           <p className="text-xs text-zinc-500">
-            SpaceKarsa MVP v1.2 · STACK 2026 GDGoC ITB — Tim polindra goes to
-            itb
+            SpaceKarsa · STACK 2026 GDGoC ITB — Tim polindra goes to itb
           </p>
         </div>
       </footer>

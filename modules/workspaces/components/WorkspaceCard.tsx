@@ -13,6 +13,7 @@ import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { formatRelativeTime } from "@/lib/format";
+import { buildCanvasBackgroundStyle } from "@/modules/canvas/canvas.constants";
 import type { WorkspaceSummary } from "../workspaces.schema";
 import { ShareLinkButton } from "./ShareLinkButton";
 
@@ -78,12 +79,8 @@ export function WorkspaceCard({
             event.preventDefault();
           }
         }}
-        className="relative flex h-36 flex-col justify-between border-b border-zinc-100 bg-zinc-50/70 p-3.5 transition-colors group-hover:bg-zinc-50"
-        style={{
-          backgroundImage:
-            "radial-gradient(circle, rgba(161, 161, 170, 0.28) 1px, transparent 1px)",
-          backgroundSize: "16px 16px",
-        }}
+        className="relative flex h-36 flex-col justify-between border-b border-zinc-100 p-3.5 transition-colors"
+        style={buildCanvasBackgroundStyle("grid", { x: 0, y: 0, zoom: 1 }, 16)}
       >
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
@@ -103,10 +100,16 @@ export function WorkspaceCard({
               className={`inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-medium ${
                 isCreator
                   ? "bg-white text-zinc-700 ring-1 ring-zinc-200/80"
-                  : "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80"
+                  : workspace.accessRole === "viewer"
+                    ? "bg-amber-50 text-amber-700 ring-1 ring-amber-200/80"
+                    : "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80"
               }`}
             >
-              {isCreator ? "Milik saya" : "Bersama"}
+              {isCreator
+                ? "Milik saya"
+                : workspace.accessRole === "viewer"
+                  ? "Hanya Lihat"
+                  : "Bersama"}
             </span>
           </div>
 
@@ -247,7 +250,11 @@ export function WorkspaceCard({
           </div>
         ) : (
           <div className="flex items-center justify-between gap-2 border-t border-zinc-100 pt-3">
-            <ShareLinkButton shareToken={workspace.shareToken} compact />
+            <ShareLinkButton
+              shareToken={workspace.shareToken}
+              disabled={!workspace.linkShareEnabled}
+              compact
+            />
 
             <div className="flex items-center gap-1">
               {isCreator && (

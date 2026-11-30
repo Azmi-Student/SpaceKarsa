@@ -2,13 +2,12 @@
 
 import {
   ArrowUpDown,
-  BookOpen,
   Check,
   CheckSquare,
-  ClipboardCheck,
-  FilePlus2,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
   FolderKanban,
-  GitBranch,
   LayoutGrid,
   Link2,
   Plus,
@@ -17,6 +16,7 @@ import {
   Users,
   X,
 } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   useCallback,
@@ -33,6 +33,7 @@ import { getUserInitials } from "@/lib/format";
 import type { SessionUser } from "@/modules/auth/auth.schema";
 import { LogoutButton } from "@/modules/auth/components/LogoutButton";
 import { CANVAS_TEMPLATE_LIST } from "@/modules/canvas/canvas.templates";
+import { TemplateThumbnail } from "@/modules/canvas/components/TemplateThumbnail";
 import type {
   WorkspaceSummary,
   WorkspaceTemplate,
@@ -84,18 +85,7 @@ interface JoinApiResponse {
   };
 }
 
-const TEMPLATE_ICONS: Record<WorkspaceTemplate, typeof FilePlus2> = {
-  blank: FilePlus2,
-  group_task: Users,
-  lecture_notes: BookOpen,
-  mindmap: GitBranch,
-  exam_prep: ClipboardCheck,
-};
-
-const STARTER_TEMPLATES = CANVAS_TEMPLATE_LIST.map((item) => ({
-  ...item,
-  icon: TEMPLATE_ICONS[item.id],
-}));
+const STARTER_TEMPLATES = CANVAS_TEMPLATE_LIST;
 
 export function DashboardShell({
   user,
@@ -196,7 +186,16 @@ export function DashboardShell({
   >(null);
   const [isDeletingWorkspaces, setIsDeletingWorkspaces] = useState(false);
   const [creatingLabel, setCreatingLabel] = useState<string | null>(null);
+  const [showAllTemplates, setShowAllTemplates] = useState(false);
+  const templateStripRef = useRef<HTMLDivElement | null>(null);
   const [isLeavingGuest, setIsLeavingGuest] = useState(false);
+
+  function scrollTemplateStrip(direction: -1 | 1) {
+    templateStripRef.current?.scrollBy({
+      left: direction * 380,
+      behavior: "smooth",
+    });
+  }
   const [bannerError, setBannerError] = useState<string | null>(null);
 
   async function handleSwitchFromGuest() {
@@ -225,7 +224,7 @@ export function DashboardShell({
       if (activeFilter === "owned" && workspace.accessRole !== "creator") {
         return false;
       }
-      if (activeFilter === "shared" && workspace.accessRole !== "collaborator") {
+      if (activeFilter === "shared" && workspace.accessRole === "creator") {
         return false;
       }
       if (q && !workspace.title.toLowerCase().includes(q)) {
@@ -483,21 +482,38 @@ export function DashboardShell({
     },
   ];
 
+  const recentWorkspaces = useMemo(
+    () =>
+      [...workspaces]
+        .sort(
+          (a, b) =>
+            new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
+        )
+        .slice(0, 4),
+    [workspaces],
+  );
+
   const activeHeading =
     navItems.find((item) => item.id === activeFilter)?.label ?? "Semua Kanvas";
 
   return (
-    <div className="flex min-h-dvh flex-1 overflow-x-hidden bg-white">
+    <div className="flex min-h-dvh flex-1 overflow-x-clip bg-white">
       {/* Desktop / Tablet Landscape Full Sidebar (>= 1024px) */}
       <aside className="hidden w-60 shrink-0 border-r border-zinc-200/80 bg-zinc-50/75 lg:block">
         <div className="sticky top-0 flex h-dvh flex-col justify-between p-4">
-          <div className="space-y-6">
+          <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto pr-0.5">
             <div className="px-1.5 pt-0.5">
-              <BrandMark showSubtitle size="sm" />
+              <Link
+                href="/"
+                title="Kembali ke Beranda SpaceKarsa"
+                className="inline-flex rounded-lg transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600/30"
+              >
+                <BrandMark showSubtitle size="sm" />
+              </Link>
             </div>
 
             <div className="space-y-1.5">
-              <p className="px-2.5 text-[11px] font-medium uppercase tracking-wider text-zinc-400">
+              <p className="px-2.5 text-xs font-medium text-zinc-400">
                 Ruang Kerja
               </p>
               <nav className="space-y-0.5" aria-label="Filter ruang kerja">
@@ -537,6 +553,29 @@ export function DashboardShell({
                 })}
               </nav>
             </div>
+
+            {recentWorkspaces.length > 0 && (
+              <div className="space-y-1.5 border-t border-zinc-200/70 pt-4">
+                <p className="px-2.5 text-xs font-medium text-zinc-400">
+                  Terakhir dibuka
+                </p>
+                <nav
+                  className="space-y-0.5"
+                  aria-label="Kanvas terakhir dibuka"
+                >
+                  {recentWorkspaces.map((workspace) => (
+                    <Link
+                      key={workspace.id}
+                      href={`/workspace/${workspace.id}`}
+                      className="group flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium text-zinc-600 transition-colors hover:bg-zinc-200/50 hover:text-zinc-900"
+                    >
+                      <Clock className="h-3.5 w-3.5 shrink-0 text-zinc-400 transition-colors group-hover:text-indigo-600" />
+                      <span className="truncate">{workspace.title}</span>
+                    </Link>
+                  ))}
+                </nav>
+              </div>
+            )}
           </div>
 
           <div className="border-t border-zinc-200/80 pt-3">
@@ -574,7 +613,12 @@ export function DashboardShell({
       <div className="flex min-w-0 flex-1 flex-col bg-white">
         {/* Mobile & Tablet Portrait Top Identity Bar (< 1024px) */}
         <div className="flex items-center justify-between border-b border-zinc-200/80 bg-white px-4 py-3 sm:px-6 lg:hidden">
-          <BrandMark size="sm" />
+          <Link
+            href="/"
+            className="inline-flex rounded-lg transition-opacity hover:opacity-80"
+          >
+            <BrandMark size="sm" />
+          </Link>
           <div className="flex items-center gap-2">
             <div className="flex items-center gap-2">
               {user.avatarUrl ? (
@@ -610,32 +654,36 @@ export function DashboardShell({
           </div>
 
           <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-            <div className="relative min-w-[160px] flex-1 sm:w-56 sm:flex-none">
-              <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-zinc-400" />
-              <input
-                type="search"
-                value={searchQuery}
-                onChange={(event) => setSearchQuery(event.target.value)}
-                placeholder="Cari kanvas..."
-                className="h-10 w-full rounded-lg border border-zinc-200 bg-zinc-50/70 pr-3 pl-9 text-sm text-zinc-900 placeholder:text-zinc-400 transition-colors focus:border-indigo-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-600/15 lg:h-9"
-              />
-            </div>
+            {workspaces.length > 0 && (
+              <>
+                <div className="relative min-w-[160px] flex-1 sm:w-56 sm:flex-none">
+                  <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+                  <input
+                    type="search"
+                    value={searchQuery}
+                    onChange={(event) => setSearchQuery(event.target.value)}
+                    placeholder="Cari kanvas..."
+                    className="h-10 w-full rounded-lg border border-zinc-200 bg-zinc-50/70 pr-3 pl-9 text-sm text-zinc-900 placeholder:text-zinc-400 transition-colors focus:border-indigo-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-600/15 lg:h-9"
+                  />
+                </div>
 
-            <div className="relative shrink-0">
-              <ArrowUpDown className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400" />
-              <select
-                value={sortBy}
-                onChange={(event) =>
-                  setSortBy(event.target.value as WorkspaceSort)
-                }
-                aria-label="Urutkan kanvas"
-                className="h-10 cursor-pointer rounded-lg border border-zinc-200 bg-white pr-2.5 pl-8 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-50 focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-600/15 lg:h-9"
-              >
-                <option value="updated">Terbaru</option>
-                <option value="title">Nama A–Z</option>
-                <option value="oldest">Terlama</option>
-              </select>
-            </div>
+                <div className="relative shrink-0">
+                  <ArrowUpDown className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400" />
+                  <select
+                    value={sortBy}
+                    onChange={(event) =>
+                      setSortBy(event.target.value as WorkspaceSort)
+                    }
+                    aria-label="Urutkan kanvas"
+                    className="h-10 cursor-pointer rounded-lg border border-zinc-200 bg-white pr-2.5 pl-8 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-50 focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-600/15 lg:h-9"
+                  >
+                    <option value="updated">Terbaru</option>
+                    <option value="title">Nama A–Z</option>
+                    <option value="oldest">Terlama</option>
+                  </select>
+                </div>
+              </>
+            )}
 
             {counts.owned > 0 && (
               <Button
@@ -823,9 +871,8 @@ export function DashboardShell({
                     </p>
                   </div>
 
-                  <div className="grid grid-cols-1 gap-3.5 md:grid-cols-3">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
                     {STARTER_TEMPLATES.map((template) => {
-                      const Icon = template.icon;
                       const isThisLoading = creatingLabel === template.title;
                       return (
                         <button
@@ -839,17 +886,19 @@ export function DashboardShell({
                               template.title,
                             )
                           }
-                          className="group flex cursor-pointer flex-col items-start rounded-xl border border-zinc-200/90 bg-white p-5 text-left transition-colors hover:border-indigo-300 hover:bg-zinc-50/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600/25 disabled:cursor-not-allowed disabled:opacity-60"
+                          className="group flex cursor-pointer flex-col overflow-hidden rounded-xl border border-zinc-200/90 bg-white text-left transition-all duration-150 hover:-translate-y-0.5 hover:border-indigo-300 hover:shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600/25 disabled:cursor-not-allowed disabled:opacity-60"
                         >
-                          <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-zinc-200 bg-zinc-50 text-zinc-700 transition-colors group-hover:border-indigo-200 group-hover:bg-indigo-50 group-hover:text-indigo-600">
-                            <Icon className="h-4 w-4" />
-                          </span>
-                          <span className="mt-4 text-sm font-semibold text-zinc-900">
-                            {isThisLoading ? "Membuat kanvas..." : template.title}
-                          </span>
-                          <span className="mt-1 text-xs leading-relaxed text-zinc-500">
-                            {template.description}
-                          </span>
+                          <TemplateThumbnail templateId={template.id} />
+                          <div className="flex flex-1 flex-col p-3.5">
+                            <span className="text-sm font-semibold text-zinc-900 group-hover:text-indigo-700">
+                              {isThisLoading
+                                ? "Membuat kanvas..."
+                                : template.title}
+                            </span>
+                            <span className="mt-0.5 line-clamp-1 text-xs text-zinc-500">
+                              {template.description}
+                            </span>
+                          </div>
                         </button>
                       );
                     })}
@@ -859,7 +908,7 @@ export function DashboardShell({
             </section>
           ) : (
             <div className="space-y-6">
-              {/* Compact Quick-Start Template Strip (visible when browsing own/all canvases) */}
+              {/* FigJam-Style Quick-Start Template Gallery (visible when browsing own/all canvases) */}
               {!isSelectionMode &&
                 !searchQuery.trim() &&
                 activeFilter !== "shared" && (
@@ -867,14 +916,52 @@ export function DashboardShell({
                     aria-label="Buat cepat dari template"
                     className="space-y-2.5"
                   >
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-2">
                       <h2 className="text-xs font-medium text-zinc-500">
                         Mulai cepat dari template
                       </h2>
+                      <div className="flex items-center gap-1.5">
+                        {!showAllTemplates && (
+                          <div className="hidden items-center gap-1 sm:flex">
+                            <button
+                              type="button"
+                              onClick={() => scrollTemplateStrip(-1)}
+                              aria-label="Geser template ke kiri"
+                              className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-zinc-200 bg-white text-zinc-500 transition-colors hover:bg-zinc-50 hover:text-zinc-900"
+                            >
+                              <ChevronLeft className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => scrollTemplateStrip(1)}
+                              aria-label="Geser template ke kanan"
+                              className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-zinc-200 bg-white text-zinc-500 transition-colors hover:bg-zinc-50 hover:text-zinc-900"
+                            >
+                              <ChevronRight className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setShowAllTemplates((prev) => !prev)}
+                          className="h-7 cursor-pointer rounded-lg px-2 text-xs font-medium text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900"
+                        >
+                          {showAllTemplates
+                            ? "Ringkas"
+                            : `Lihat semua (${STARTER_TEMPLATES.length})`}
+                        </button>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-2 overflow-x-auto pb-1">
+
+                    <div
+                      ref={templateStripRef}
+                      className={
+                        showAllTemplates
+                          ? "grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
+                          : "flex items-stretch gap-3 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                      }
+                    >
                       {STARTER_TEMPLATES.map((template) => {
-                        const Icon = template.icon;
                         const isThisLoading =
                           creatingLabel === `quick-${template.id}`;
                         return (
@@ -889,12 +976,16 @@ export function DashboardShell({
                                 `quick-${template.id}`,
                               )
                             }
-                            className="group inline-flex h-10 shrink-0 cursor-pointer items-center gap-2 rounded-xl border border-zinc-200/90 bg-white px-3.5 text-xs font-medium text-zinc-700 transition-colors hover:border-indigo-300 hover:bg-indigo-50/40 hover:text-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
+                            className={`group flex cursor-pointer flex-col overflow-hidden rounded-xl border border-zinc-200/90 bg-white text-left transition-all duration-150 hover:-translate-y-0.5 hover:border-indigo-300 hover:shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600/25 disabled:cursor-not-allowed disabled:opacity-60 ${
+                              showAllTemplates ? "w-full" : "w-44 shrink-0"
+                            }`}
                           >
-                            <Icon className="h-3.5 w-3.5 text-zinc-400 transition-colors group-hover:text-indigo-600" />
-                            <span>
-                              {isThisLoading ? "Membuat..." : template.title}
-                            </span>
+                            <TemplateThumbnail templateId={template.id} compact />
+                            <div className="px-2.5 py-2">
+                              <span className="block truncate text-xs font-medium text-zinc-800 group-hover:text-indigo-700">
+                                {isThisLoading ? "Membuat..." : template.title}
+                              </span>
+                            </div>
                           </button>
                         );
                       })}
@@ -1007,9 +1098,8 @@ export function DashboardShell({
                 <span className="block text-xs font-medium text-zinc-700">
                   Template awal
                 </span>
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                <div className="grid max-h-60 grid-cols-2 gap-2 overflow-y-auto pr-0.5 sm:grid-cols-3">
                   {STARTER_TEMPLATES.map((template) => {
-                    const Icon = template.icon;
                     const isSelected = selectedTemplate === template.id;
                     return (
                       <button
@@ -1017,18 +1107,18 @@ export function DashboardShell({
                         type="button"
                         disabled={isCreating}
                         onClick={() => setSelectedTemplate(template.id)}
-                        className={`flex cursor-pointer flex-col items-start rounded-xl border p-2.5 text-left transition-colors ${
+                        className={`group flex cursor-pointer flex-col overflow-hidden rounded-xl border text-left transition-colors ${
                           isSelected
-                            ? "border-indigo-600 bg-indigo-50/50 text-indigo-900"
-                            : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
+                            ? "border-indigo-600 ring-1 ring-indigo-600/30"
+                            : "border-zinc-200 bg-white hover:border-zinc-300"
                         }`}
                       >
-                        <Icon
-                          className={`h-4 w-4 ${
-                            isSelected ? "text-indigo-600" : "text-zinc-400"
+                        <TemplateThumbnail templateId={template.id} compact />
+                        <span
+                          className={`truncate px-2 py-1.5 text-[11px] leading-tight font-medium ${
+                            isSelected ? "bg-indigo-50/60 text-indigo-900" : "text-zinc-700"
                           }`}
-                        />
-                        <span className="mt-2 text-xs leading-tight font-medium">
+                        >
                           {template.title}
                         </span>
                       </button>

@@ -83,7 +83,7 @@ export function ManualTaskDialog({
                 id="manual-task-dialog-title"
                 className="text-sm font-semibold text-zinc-900"
               >
-                Tambah Task Card Manual
+                Buat Kartu Tugas
               </h2>
               <p className="text-xs text-zinc-500">
                 Susun checklist tugas & tenggat langsung di kanvas.

@@ -4,7 +4,10 @@ import { generateStructuredJson } from "@/lib/ai/gemini";
 import { NotFoundError } from "@/lib/errors";
 import { getCurrentWibIsoString, parseIsoDate } from "@/lib/format";
 import { getWorkspaceDocumentText } from "@/modules/documents/documents.service";
-import { getWorkspaceForUser } from "@/modules/workspaces/workspaces.service";
+import {
+  assertWorkspaceWriteAccess,
+  getWorkspaceForUser,
+} from "@/modules/workspaces/workspaces.service";
 import {
   createTaskCardRecord,
   deleteTaskCardRecord,
@@ -91,7 +94,7 @@ export async function createWorkspaceTaskCard(
   userId: string,
   input: CreateTaskCardInput,
 ): Promise<TaskCardItem> {
-  const workspace = await getWorkspaceForUser(workspaceId, userId);
+  const workspace = await assertWorkspaceWriteAccess(workspaceId, userId);
 
   const created = await createTaskCardRecord({
     id: input.id,
@@ -114,7 +117,7 @@ export async function generateWorkspaceTaskCard(
   userId: string,
   input: GenerateTaskCardInput,
 ): Promise<TaskCardItem> {
-  const workspace = await getWorkspaceForUser(workspaceId, userId);
+  const workspace = await assertWorkspaceWriteAccess(workspaceId, userId);
 
   let sourceText = input.text?.trim() ?? "";
   let resolvedSourceType: TaskSourceType = input.sourceType ?? "manual";
@@ -173,7 +176,7 @@ export async function updateWorkspaceTaskCard(
   userId: string,
   input: UpdateTaskCardInput,
 ): Promise<TaskCardItem> {
-  const workspace = await getWorkspaceForUser(workspaceId, userId);
+  const workspace = await assertWorkspaceWriteAccess(workspaceId, userId);
   const parsedTaskId = taskCardIdSchema.parse(taskId);
 
   const existing = await findTaskCardInWorkspace(workspace.id, parsedTaskId);
@@ -201,7 +204,7 @@ export async function deleteWorkspaceTaskCard(
   taskId: string,
   userId: string,
 ): Promise<{ id: string }> {
-  const workspace = await getWorkspaceForUser(workspaceId, userId);
+  const workspace = await assertWorkspaceWriteAccess(workspaceId, userId);
   const parsedTaskId = taskCardIdSchema.parse(taskId);
 
   const existing = await findTaskCardInWorkspace(workspace.id, parsedTaskId);

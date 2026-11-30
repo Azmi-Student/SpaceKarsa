@@ -43,13 +43,26 @@ export const textPayloadSchema = z.object({
   align: z.enum(["left", "center", "right"]).optional(),
 });
 
+export const STICKY_VARIANTS = ["classic", "card", "pill"] as const;
+export type StickyVariant = (typeof STICKY_VARIANTS)[number];
+
 export const stickyPayloadSchema = z.object({
   kind: z.literal("sticky"),
   content: z.string().max(4000),
   color: stickyColorSchema,
+  variant: z.enum(STICKY_VARIANTS).optional(),
   width: z.number().finite().min(140).max(520),
-  height: z.number().finite().min(120).max(520),
+  height: z.number().finite().min(64).max(520),
 });
+
+export const CONNECTOR_CURVES = ["straight", "curved", "elbow"] as const;
+export type ConnectorCurve = (typeof CONNECTOR_CURVES)[number];
+
+export const CONNECTOR_LINE_STYLES = ["solid", "dashed", "dotted"] as const;
+export type ConnectorLineStyle = (typeof CONNECTOR_LINE_STYLES)[number];
+
+export const CONNECTOR_ARROW_HEADS = ["end", "both", "none"] as const;
+export type ConnectorArrowHeads = (typeof CONNECTOR_ARROW_HEADS)[number];
 
 export const connectorPayloadSchema = z.object({
   kind: z.literal("connector"),
@@ -61,6 +74,9 @@ export const connectorPayloadSchema = z.object({
   y2: z.number().finite().optional(),
   label: z.string().max(120).optional(),
   color: z.string().max(32).optional(),
+  curve: z.enum(CONNECTOR_CURVES).optional(),
+  lineStyle: z.enum(CONNECTOR_LINE_STYLES).optional(),
+  arrowHeads: z.enum(CONNECTOR_ARROW_HEADS).optional(),
 });
 
 export const documentPayloadSchema = z.object({

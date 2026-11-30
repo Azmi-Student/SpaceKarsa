@@ -104,6 +104,27 @@ export const syncBatchEventSchema = z.object({
   taskCards: z.array(taskCardItemSchema).max(10).default([]),
 });
 
+export const strokeLiveEventSchema = z.object({
+  strokeId: z.string().min(1).max(64),
+  points: z.array(z.number().finite()).min(2).max(4000),
+  color: z.string().min(1).max(32),
+  strokeWidth: z.number().finite().min(1).max(32),
+  opacity: z.number().finite().min(0.1).max(1).optional(),
+});
+
+export const strokeLiveEndEventSchema = z.object({
+  strokeId: z.string().min(1).max(64),
+});
+
+export interface RemoteLiveStroke {
+  socketId: string;
+  strokeId: string;
+  points: number[];
+  color: string;
+  strokeWidth: number;
+  opacity?: number;
+}
+
 export interface PresenceUser {
   userId: string;
   name: string;

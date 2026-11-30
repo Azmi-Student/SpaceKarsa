@@ -1,6 +1,8 @@
 import type { TaskStatus } from "@/generated/prisma/client";
 import type { TaskSubtask } from "./tasks.schema";
 
+export const MAX_TASK_SUBTASKS = 30;
+
 export const TASK_STATUS_ORDER: readonly TaskStatus[] = [
   "todo",
   "in_progress",
@@ -101,4 +103,79 @@ export function deriveStatusFromSubtasks(
   if (completedCount === 0) return "todo";
   if (completedCount === subtasks.length) return "done";
   return "in_progress";
+}
+
+export function toDatetimeLocalValue(iso: string | null): string {
+  if (!iso) return "";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+export function toggleSubtaskItem(
+  subtasks: TaskSubtask[],
+  subtaskId: string,
+  currentStatus: TaskStatus,
+): { subtasks: TaskSubtask[]; status: TaskStatus } {
+  const nextSubtasks = subtasks.map((item) =>
+    item.id === subtaskId ? { ...item, done: !item.done } : item,
+  );
+  return {
+    subtasks: nextSubtasks,
+    status: deriveStatusFromSubtasks(nextSubtasks, currentStatus),
+  };
+}
+
+export function addSubtaskItem(
+  subtasks: TaskSubtask[],
+  rawText: string,
+  currentStatus: TaskStatus,
+): { subtasks: TaskSubtask[]; status: TaskStatus } | null {
+  const trimmed = rawText.trim();
+  if (!trimmed || subtasks.length >= MAX_TASK_SUBTASKS) return null;
+  const nextSubtasks: TaskSubtask[] = [
+    ...subtasks,
+    { id: crypto.randomUUID(), text: trimmed, done: false },
+  ];
+  return {
+    subtasks: nextSubtasks,
+    status: deriveStatusFromSubtasks(nextSubtasks, currentStatus),
+  };
+}
+
+export function removeSubtaskItem(
+  subtasks: TaskSubtask[],
+  subtaskId: string,
+  currentStatus: TaskStatus,
+): { subtasks: TaskSubtask[]; status: TaskStatus } {
+  const nextSubtasks = subtasks.filter((item) => item.id !== subtaskId);
+  return {
+    subtasks: nextSubtasks,
+    status: deriveStatusFromSubtasks(nextSubtasks, currentStatus),
+  };
+}
+
+export function renameSubtaskItem(
+  subtasks: TaskSubtask[],
+  subtaskId: string,
+  rawText: string,
+): TaskSubtask[] | null {
+  const trimmed = rawText.trim();
+  if (!trimmed) return null;
+  const current = subtasks.find((item) => item.id === subtaskId);
+  if (!current || current.text === trimmed) return null;
+  return subtasks.map((item) =>
+    item.id === subtaskId ? { ...item, text: trimmed } : item,
+  );
+}
+
+export function assignSubtaskItem(
+  subtasks: TaskSubtask[],
+  subtaskId: string,
+  assigneeName: string | null,
+): TaskSubtask[] {
+  return subtasks.map((item) =>
+    item.id === subtaskId ? { ...item, assigneeName } : item,
+  );
 }

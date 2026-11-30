@@ -4,7 +4,10 @@ import {
   assertWorkspaceDocumentExists,
   deleteWorkspaceDocument,
 } from "@/modules/documents/documents.service";
-import { getWorkspaceForUser } from "@/modules/workspaces/workspaces.service";
+import {
+  assertWorkspaceWriteAccess,
+  getWorkspaceForUser,
+} from "@/modules/workspaces/workspaces.service";
 import {
   createCanvasElementRecord,
   deleteCanvasElementRecord,
@@ -59,7 +62,7 @@ export async function createWorkspaceCanvasElement(
   userId: string,
   input: CreateCanvasElementInput,
 ): Promise<CanvasElementItem> {
-  const workspace = await getWorkspaceForUser(workspaceId, userId);
+  const workspace = await assertWorkspaceWriteAccess(workspaceId, userId);
 
   if (input.payload.kind === "document") {
     await assertWorkspaceDocumentExists(
@@ -91,7 +94,7 @@ export async function updateWorkspaceCanvasElement(
   userId: string,
   input: UpdateCanvasElementInput,
 ): Promise<CanvasElementItem> {
-  const workspace = await getWorkspaceForUser(workspaceId, userId);
+  const workspace = await assertWorkspaceWriteAccess(workspaceId, userId);
   const parsedElementId = canvasElementIdSchema.parse(elementId);
 
   const existing = await findCanvasElementInWorkspace(
@@ -127,7 +130,7 @@ export async function deleteWorkspaceCanvasElement(
   elementId: string,
   userId: string,
 ): Promise<{ id: string }> {
-  const workspace = await getWorkspaceForUser(workspaceId, userId);
+  const workspace = await assertWorkspaceWriteAccess(workspaceId, userId);
   const parsedElementId = canvasElementIdSchema.parse(elementId);
 
   const existing = await findCanvasElementInWorkspace(

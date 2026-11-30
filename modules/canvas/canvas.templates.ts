@@ -7,6 +7,10 @@ export const CANVAS_TEMPLATE_IDS = [
   "lecture_notes",
   "mindmap",
   "exam_prep",
+  "flowchart",
+  "project_roadmap",
+  "swot_matrix",
+  "presentation_outline",
 ] as const;
 
 export type CanvasTemplateId = (typeof CANVAS_TEMPLATE_IDS)[number];
@@ -23,35 +27,55 @@ export const CANVAS_TEMPLATE_LIST: CanvasTemplateMeta[] = [
     id: "blank",
     title: "Kanvas Kosong",
     defaultName: "Untitled Canvas",
-    description: "Mulai dari ruang kosong untuk coretan bebas dan sticky note.",
+    description: "Ruang bebas untuk coretan, sticky note, dan dokumen.",
   },
   {
     id: "group_task",
     title: "Tugas Kelompok",
     defaultName: "Diskusi Tugas Kelompok",
-    description:
-      "Alur kerja tim terhubung panah: Brief Soal → Pembagian Peran → Eksekusi & Review.",
+    description: "Brief soal, pembagian peran, eksekusi, dan review tim.",
   },
   {
     id: "lecture_notes",
-    title: "Catatan & Materi Kuliah",
+    title: "Catatan Kuliah",
     defaultName: "Catatan Kuliah",
-    description:
-      "Tata letak Cornell visual: Konsep Kunci, Ringkasan Inti, Contoh, dan Pertanyaan.",
+    description: "Tata letak Cornell: konsep kunci, ringkasan, dan pertanyaan.",
   },
   {
     id: "mindmap",
     title: "Mindmap Konsep",
     defaultName: "Mindmap Materi",
-    description:
-      "Peta pikiran radial dengan topik pusat terhubung panah berlabel ke 4 cabang utama.",
+    description: "Topik utama di tengah terhubung panah ke 4 cabang inti.",
   },
   {
     id: "exam_prep",
     title: "Persiapan UTS / UAS",
     defaultName: "Persiapan Ujian",
-    description:
-      "Papan evaluasi 3 kolom (Sudah Paham, Perlu Diulang, Latihan Soal) + target H-3.",
+    description: "Evaluasi 3 kolom pemahaman materi dan target sprint H-3.",
+  },
+  {
+    id: "flowchart",
+    title: "Flowchart Sistem",
+    defaultName: "Alur Sistem & Flowchart",
+    description: "Diagram alur input, proses, percabangan, dan output.",
+  },
+  {
+    id: "project_roadmap",
+    title: "Rencana Proyek & Skripsi",
+    defaultName: "Roadmap Proyek",
+    description: "Latar belakang, rumusan, metodologi, dan timeline milestone.",
+  },
+  {
+    id: "swot_matrix",
+    title: "Analisis SWOT (2×2)",
+    defaultName: "Analisis SWOT",
+    description: "Kuadran Strengths, Weaknesses, Opportunities, dan Threats.",
+  },
+  {
+    id: "presentation_outline",
+    title: "Outline Presentasi",
+    defaultName: "Alur Slide Presentasi",
+    description: "Urutan slide dari pembuka, masalah, solusi, demo, ke penutup.",
   },
 ];
 
@@ -579,6 +603,461 @@ export function buildCanvasTemplateElements(
           toElementId: planId,
           label: "latihan",
           color: "#dc2626",
+        },
+      },
+    ];
+  }
+
+  if (template === "flowchart") {
+    const startId = crypto.randomUUID();
+    const processId = crypto.randomUUID();
+    const decisionId = crypto.randomUUID();
+    const yesId = crypto.randomUUID();
+    const noId = crypto.randomUUID();
+
+    return [
+      {
+        type: "text",
+        posX: originX,
+        posY: originY,
+        payload: {
+          kind: "text",
+          content: "Flowchart & Alur Sistem",
+          fontSize: 28,
+          color: "#18181b",
+        },
+      },
+      {
+        id: startId,
+        type: "sticky",
+        posX: originX,
+        posY: originY + 132,
+        payload: {
+          kind: "sticky",
+          content:
+            "1. Input / Pemicu\n• Aktor & data awal yang masuk\n• Syarat pra-kondisi sistem",
+          color: "sky",
+          width: 224,
+          height: 176,
+        },
+      },
+      {
+        id: processId,
+        type: "sticky",
+        posX: originX + 300,
+        posY: originY + 132,
+        payload: {
+          kind: "sticky",
+          content:
+            "2. Proses Utama\n• Validasi input & logika inti\n• Pengolahan data / query",
+          color: "indigo",
+          width: 236,
+          height: 176,
+        },
+      },
+      {
+        id: decisionId,
+        type: "sticky",
+        posX: originX + 612,
+        posY: originY + 132,
+        payload: {
+          kind: "sticky",
+          content:
+            "3. Kondisi / Evaluasi\n• Apakah kriteria terpenuhi?\n• Cek validasi & batas nilai",
+          color: "amber",
+          width: 228,
+          height: 176,
+        },
+      },
+      {
+        id: yesId,
+        type: "sticky",
+        posX: originX + 916,
+        posY: originY + 52,
+        payload: {
+          kind: "sticky",
+          content:
+            "Output Berhasil\n• Simpan hasil ke database\n• Tampilkan status selesai",
+          color: "emerald",
+          width: 228,
+          height: 164,
+        },
+      },
+      {
+        id: noId,
+        type: "sticky",
+        posX: originX + 916,
+        posY: originY + 252,
+        payload: {
+          kind: "sticky",
+          content:
+            "Penanganan Gagal\n• Tampilkan pesan koreksi\n• Kembali ke langkah input",
+          color: "rose",
+          width: 228,
+          height: 164,
+        },
+      },
+      {
+        type: "connector",
+        posX: originX + 240,
+        posY: originY + 220,
+        payload: {
+          kind: "connector",
+          fromElementId: startId,
+          toElementId: processId,
+          label: "kirim",
+          color: "#4f46e5",
+        },
+      },
+      {
+        type: "connector",
+        posX: originX + 552,
+        posY: originY + 220,
+        payload: {
+          kind: "connector",
+          fromElementId: processId,
+          toElementId: decisionId,
+          label: "cek",
+          color: "#4f46e5",
+        },
+      },
+      {
+        type: "connector",
+        posX: originX + 860,
+        posY: originY + 152,
+        payload: {
+          kind: "connector",
+          fromElementId: decisionId,
+          toElementId: yesId,
+          label: "Ya",
+          color: "#059669",
+        },
+      },
+      {
+        type: "connector",
+        posX: originX + 860,
+        posY: originY + 288,
+        payload: {
+          kind: "connector",
+          fromElementId: decisionId,
+          toElementId: noId,
+          label: "Tidak",
+          color: "#dc2626",
+        },
+      },
+    ];
+  }
+
+  if (template === "project_roadmap") {
+    const bgId = crypto.randomUUID();
+    const goalId = crypto.randomUUID();
+    const methodId = crypto.randomUUID();
+    const milestoneId = crypto.randomUUID();
+
+    return [
+      {
+        type: "text",
+        posX: originX,
+        posY: originY,
+        payload: {
+          kind: "text",
+          content: "Rencana Proyek & Skripsi",
+          fontSize: 28,
+          color: "#18181b",
+        },
+      },
+      {
+        id: bgId,
+        type: "sticky",
+        posX: originX,
+        posY: originY + 84,
+        payload: {
+          kind: "sticky",
+          content:
+            "1. Latar Belakang & Masalah\n• Fakta lapangan / fenomena\n• Gap dari solusi yang ada\n• Alasan topik penting diteliti",
+          color: "amber",
+          width: 256,
+          height: 204,
+        },
+      },
+      {
+        id: goalId,
+        type: "sticky",
+        posX: originX + 324,
+        posY: originY + 84,
+        payload: {
+          kind: "sticky",
+          content:
+            "2. Rumusan & Tujuan\n• Pertanyaan penelitian utama\n• Batasan ruang lingkup\n• Target luaran terukur",
+          color: "sky",
+          width: 256,
+          height: 204,
+        },
+      },
+      {
+        id: methodId,
+        type: "sticky",
+        posX: originX + 648,
+        posY: originY + 84,
+        payload: {
+          kind: "sticky",
+          content:
+            "3. Metodologi & Arsitektur\n• Sumber data / studi pustaka\n• Metode / stack teknologi\n• Cara evaluasi hasil",
+          color: "indigo",
+          width: 256,
+          height: 204,
+        },
+      },
+      {
+        id: milestoneId,
+        type: "sticky",
+        posX: originX + 164,
+        posY: originY + 356,
+        payload: {
+          kind: "sticky",
+          content:
+            "4. Timeline Milestone\n• Minggu 1–2: Proposal & Studi Literatur\n• Minggu 3–5: Eksperimen / Implementasi\n• Minggu 6: Pengujian, Revisi, & Sidang",
+          color: "emerald",
+          width: 576,
+          height: 176,
+        },
+      },
+      {
+        type: "connector",
+        posX: originX + 272,
+        posY: originY + 186,
+        payload: {
+          kind: "connector",
+          fromElementId: bgId,
+          toElementId: goalId,
+          color: "#4f46e5",
+        },
+      },
+      {
+        type: "connector",
+        posX: originX + 596,
+        posY: originY + 186,
+        payload: {
+          kind: "connector",
+          fromElementId: goalId,
+          toElementId: methodId,
+          color: "#4f46e5",
+        },
+      },
+      {
+        type: "connector",
+        posX: originX + 648,
+        posY: originY + 320,
+        payload: {
+          kind: "connector",
+          fromElementId: methodId,
+          toElementId: milestoneId,
+          label: "eksekusi",
+          color: "#059669",
+        },
+      },
+    ];
+  }
+
+  if (template === "swot_matrix") {
+    return [
+      {
+        type: "text",
+        posX: originX,
+        posY: originY,
+        payload: {
+          kind: "text",
+          content: "Analisis SWOT",
+          fontSize: 28,
+          color: "#18181b",
+        },
+      },
+      {
+        type: "sticky",
+        posX: originX,
+        posY: originY + 84,
+        payload: {
+          kind: "sticky",
+          content:
+            "Strengths (Kekuatan)\n• Keunggulan internal utama\n• Sumber daya / keahlian tim\n• Faktor pembeda positif",
+          color: "emerald",
+          width: 312,
+          height: 212,
+        },
+      },
+      {
+        type: "sticky",
+        posX: originX + 344,
+        posY: originY + 84,
+        payload: {
+          kind: "sticky",
+          content:
+            "Weaknesses (Kelemahan)\n• Keterbatasan internal saat ini\n• Proses yang belum efisien\n• Area yang perlu perbaikan",
+          color: "rose",
+          width: 312,
+          height: 212,
+        },
+      },
+      {
+        type: "sticky",
+        posX: originX,
+        posY: originY + 324,
+        payload: {
+          kind: "sticky",
+          content:
+            "Opportunities (Peluang)\n• Tren pasar / kebutuhan baru\n• Peluang kolaborasi eksternal\n• Teknologi pendukung",
+          color: "sky",
+          width: 312,
+          height: 212,
+        },
+      },
+      {
+        type: "sticky",
+        posX: originX + 344,
+        posY: originY + 324,
+        payload: {
+          kind: "sticky",
+          content:
+            "Threats (Ancaman)\n• Kompetitor / alternatif lain\n• Risiko regulasi atau biaya\n• Hambatan adopsi pengguna",
+          color: "amber",
+          width: 312,
+          height: 212,
+        },
+      },
+    ];
+  }
+
+  if (template === "presentation_outline") {
+    const hookId = crypto.randomUUID();
+    const problemId = crypto.randomUUID();
+    const solutionId = crypto.randomUUID();
+    const demoId = crypto.randomUUID();
+    const closingId = crypto.randomUUID();
+
+    return [
+      {
+        type: "text",
+        posX: originX,
+        posY: originY,
+        payload: {
+          kind: "text",
+          content: "Outline Alur Presentasi",
+          fontSize: 28,
+          color: "#18181b",
+        },
+      },
+      {
+        id: hookId,
+        type: "sticky",
+        posX: originX,
+        posY: originY + 84,
+        payload: {
+          kind: "sticky",
+          content:
+            "Slide 1 · Pembuka & Hook\n• Judul, nama kelompok\n• 1 fakta / cerita pembuka singkat",
+          color: "indigo",
+          width: 232,
+          height: 184,
+        },
+      },
+      {
+        id: problemId,
+        type: "sticky",
+        posX: originX + 292,
+        posY: originY + 84,
+        payload: {
+          kind: "sticky",
+          content:
+            "Slide 2 · Masalah Utama\n• Siapa yang terdampak?\n• Data / bukti masalah nyata",
+          color: "rose",
+          width: 232,
+          height: 184,
+        },
+      },
+      {
+        id: solutionId,
+        type: "sticky",
+        posX: originX + 584,
+        posY: originY + 84,
+        payload: {
+          kind: "sticky",
+          content:
+            "Slide 3 · Solusi & Alur\n• Ide inti & arsitektur\n• 3 keunggulan paling relevan",
+          color: "sky",
+          width: 232,
+          height: 184,
+        },
+      },
+      {
+        id: demoId,
+        type: "sticky",
+        posX: originX + 146,
+        posY: originY + 332,
+        payload: {
+          kind: "sticky",
+          content:
+            "Slide 4 · Demo & Hasil\n• Skenario demo langsung\n• Hasil uji / studi kasus",
+          color: "emerald",
+          width: 244,
+          height: 184,
+        },
+      },
+      {
+        id: closingId,
+        type: "sticky",
+        posX: originX + 462,
+        posY: originY + 332,
+        payload: {
+          kind: "sticky",
+          content:
+            "Slide 5 · Kesimpulan & Q&A\n• Ringkasan dampak utama\n• Antisipasi pertanyaan dosen/juri",
+          color: "amber",
+          width: 244,
+          height: 184,
+        },
+      },
+      {
+        type: "connector",
+        posX: originX + 250,
+        posY: originY + 176,
+        payload: {
+          kind: "connector",
+          fromElementId: hookId,
+          toElementId: problemId,
+          color: "#4f46e5",
+        },
+      },
+      {
+        type: "connector",
+        posX: originX + 542,
+        posY: originY + 176,
+        payload: {
+          kind: "connector",
+          fromElementId: problemId,
+          toElementId: solutionId,
+          color: "#4f46e5",
+        },
+      },
+      {
+        type: "connector",
+        posX: originX + 440,
+        posY: originY + 296,
+        payload: {
+          kind: "connector",
+          fromElementId: solutionId,
+          toElementId: demoId,
+          color: "#059669",
+        },
+      },
+      {
+        type: "connector",
+        posX: originX + 422,
+        posY: originY + 424,
+        payload: {
+          kind: "connector",
+          fromElementId: demoId,
+          toElementId: closingId,
+          color: "#d97706",
         },
       },
     ];

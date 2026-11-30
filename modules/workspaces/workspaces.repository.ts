@@ -3,6 +3,7 @@ import type {
   Prisma,
   TaskSourceType,
   TaskStatus,
+  WorkspaceRole,
 } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 
@@ -11,6 +12,8 @@ function buildWorkspaceSummarySelect(userId: string) {
     id: true,
     title: true,
     shareToken: true,
+    linkShareEnabled: true,
+    linkShareRole: true,
     ownerId: true,
     createdAt: true,
     updatedAt: true,
@@ -86,6 +89,8 @@ export async function findWorkspaceByShareToken(shareToken: string) {
       id: true,
       title: true,
       ownerId: true,
+      linkShareEnabled: true,
+      linkShareRole: true,
     },
   });
 }
@@ -177,6 +182,7 @@ export async function listMembersByWorkspaceId(workspaceId: string) {
       user: {
         select: {
           name: true,
+          email: true,
           avatarUrl: true,
         },
       },
@@ -185,9 +191,26 @@ export async function listMembersByWorkspaceId(workspaceId: string) {
   });
 }
 
-export async function addWorkspaceCollaboratorIfAbsent(
+export async function findWorkspaceMembership(
   workspaceId: string,
   userId: string,
+) {
+  return prisma.workspaceMember.findUnique({
+    where: {
+      workspaceId_userId: { workspaceId, userId },
+    },
+    select: {
+      workspaceId: true,
+      userId: true,
+      accessRole: true,
+    },
+  });
+}
+
+export async function addWorkspaceMemberIfAbsent(
+  workspaceId: string,
+  userId: string,
+  accessRole: WorkspaceRole = "collaborator",
 ) {
   return prisma.workspaceMember.upsert({
     where: {
@@ -196,12 +219,103 @@ export async function addWorkspaceCollaboratorIfAbsent(
     create: {
       workspaceId,
       userId,
-      accessRole: "collaborator",
+      accessRole,
     },
     update: {},
     select: {
       workspaceId: true,
       accessRole: true,
     },
+  });
+}
+
+export async function findUserByEmailForInvite(email: string) {
+  return prisma.user.findFirst({
+    where: {
+      email: {
+        equals: email,
+        mode: "insensitive",
+      },
+    },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      avatarUrl: true,
+      isGuest: true,
+    },
+  });
+}
+
+export async function upsertWorkspaceMemberRole(
+  workspaceId: string,
+  userId: string,
+  accessRole: WorkspaceRole,
+) {
+  return prisma.workspaceMember.upsert({
+    where: {
+      workspaceId_userId: { workspaceId, userId },
+    },
+    create: {
+      workspaceId,
+      userId,
+      accessRole,
+    },
+    update: {
+      accessRole,
+    },
+    select: {
+      workspaceId: true,
+      userId: true,
+      accessRole: true,
+    },
+  });
+}
+
+export async function updateWorkspaceMemberRoleRecord(
+  workspaceId: string,
+  userId: string,
+  accessRole: WorkspaceRole,
+) {
+  return prisma.workspaceMember.update({
+    where: {
+      workspaceId_userId: { workspaceId, userId },
+    },
+    data: { accessRole },
+    select: {
+      workspaceId: true,
+      userId: true,
+      accessRole: true,
+    },
+  });
+}
+
+export async function removeWorkspaceMemberRecord(
+  workspaceId: string,
+  userId: string,
+) {
+  return prisma.workspaceMember.delete({
+    where: {
+      workspaceId_userId: { workspaceId, userId },
+    },
+    select: {
+      userId: true,
+    },
+  });
+}
+
+export async function updateWorkspaceShareSettingsRecord(
+  workspaceId: string,
+  userId: string,
+  data: {
+    linkShareEnabled?: boolean;
+    linkShareRole?: WorkspaceRole;
+    shareToken?: string;
+  },
+) {
+  return prisma.workspace.update({
+    where: { id: workspaceId },
+    data,
+    select: buildWorkspaceSummarySelect(userId),
   });
 }

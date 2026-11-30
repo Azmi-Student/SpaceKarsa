@@ -21,7 +21,7 @@ import {
   listWorkspaceTaskCards,
 } from "@/modules/tasks/tasks.service";
 import {
-  getWorkspaceForUser,
+  assertWorkspaceWriteAccess,
   listWorkspaceMembersForUser,
 } from "@/modules/workspaces/workspaces.service";
 import {
@@ -566,7 +566,7 @@ export async function runWorkspaceCanvasAgent(
   userId: string,
   input: RunCanvasAgentInput,
 ): Promise<RunCanvasAgentResult> {
-  const workspace = await getWorkspaceForUser(workspaceId, userId);
+  const workspace = await assertWorkspaceWriteAccess(workspaceId, userId);
 
   const [members, existingElements, existingTaskCards] = await Promise.all([
     listWorkspaceMembersForUser(workspace.id, userId),
@@ -631,7 +631,7 @@ export async function runWorkspaceCanvasAgent(
       "Ruang kerja SpaceKarsa punya 2 tampilan yang saling sinkron: (A) Kanvas (Sticky Note, Teks, Panah berlabel, dan Task Card) dan (B) Board Kanban 3 kolom (To Do, Proses, Selesai) yang menampilkan seluruh Task Card.",
       "Panduan memilih aksi secara cerdas:",
       "1) SANGAT PENTING — Jika Tampilan Aktif Pengguna adalah 'Board' ATAU pengguna meminta 'buatin board / papan tugas / kanban / kartu tugas / to-do list': WAJIB prioritaskan mengisi array taskCards (buat 2-4 Actionable Task Card yang langsung muncul di kolom To Do / Proses / Selesai berdasarkan judul kanvas, catatan kanvas, atau topik yang diminta) dan biarkan notes=[] serta connectors=[] kecuali pengguna secara eksplisit meminta membuat mindmap atau sticky note di kanvas!",
-      "2) Jika Tampilan Aktif Pengguna adalah 'Kanvas' dan pengguna meminta mindmap, peta konsep, bagan alur, atau ringkasan visual -> isi heading (opsional), 3-6 notes yang ringkas & informatif, dan connectors antar tempId dengan label 1-3 kata yang bermakna. Gunakan layout 'radial' untuk mindmap (1 note role='center', sisanya role='branch'), 'flow' untuk langkah berurutan, 'columns' untuk kategori/perbandingan, 'stack' untuk 1-2 ringkasan.",
+      "2) Jika Tampilan Aktif Pengguna adalah 'Kanvas' dan pengguna meminta mindmap, peta konsep, bagan alur, atau rangkuman/ringkasan visual -> isi heading (opsional), 1-6 notes yang ringkas & informatif, dan connectors (jika relevan) antar tempId dengan label 1-3 kata yang bermakna. Gunakan layout 'radial' untuk mindmap (1 note role='center', sisanya role='branch'), 'flow' untuk langkah berurutan, 'columns' untuk kategori/perbandingan, 'stack' untuk 1-2 ringkasan. WAJIB biarkan taskCards=[] kecuali pengguna secara eksplisit meminta dibuatkan task card, checklist tugas, atau papan tugas/board!",
       "3) Jika pengguna meminta keduanya sekaligus (misal: mindmap materi sekaligus task card), eksekusi keduanya sekaligus!",
       "4) Jika pengguna hanya bertanya konsep atau isi dokumen tanpa meminta membuat objek -> biarkan notes=[], connectors=[], taskCards=[] dan jawab langsung dengan ringkas, akurat, serta berlandaskan konteks dokumen/catatan workspace pada field reply.",
       "5) Jangan mengarang deadline jika tidak disebutkan; jika ada keterangan relatif seperti 'besok jam 23.59', hitung berdasarkan waktu WIB (+07:00) saat ini dan kembalikan format ISO 8601 dengan offset +07:00.",

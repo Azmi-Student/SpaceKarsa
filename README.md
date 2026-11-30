@@ -25,10 +25,11 @@ Dokumen spesifikasi lengkap tersedia di [`PRD.md`](./PRD.md) (MVP v1.2) dan pela
 | **AUTH-01** | Google OAuth 2.0 | Selesai | Login 1-klik akun Google (OAuth 2.0 Authorization Code + PKCE + CSRF state) yang otomatis menarik nama, email, dan foto profil Google. |
 | **AUTH-02** | Guest / Demo Mode | Selesai | Masuk instan 1-klik dengan auto-seed kanvas demo siap pakai (*Demo SpaceKarsa — Cloud Computing*), plus autentikasi Email & Password. |
 | **AUTH-03** | Session & Link Redirect | Selesai | Sesi HTTP-only cookie bertanda tangan HMAC-SHA256 + redirect otomatis ke kanvas tujuan setelah login lewat Share Link (`/join/[token]`). |
-| **CORE-01** | Workspace Dashboard | Selesai | Buat kanvas baru (5 starter template + strip mulai cepat), *Live SVG Mini-Preview*, cari/urutkan, gabung via link/token, rename, hapus tunggal/massal, dan salin Share Link. |
-| **CORE-02** | Responsive Infinite Canvas | Selesai | Kanvas tak terbatas dengan pan & zoom (`20%–300%`, scroll, pinch 2 jari, Fit-to-Content, Fullscreen), Select/Marquee multi-select, Coret, Stabilo, Smart Auto-Snap Connector berlabel, Eraser, Teks, Sticky Note *resizable*, Undo/Redo, tooltip instan, Avatar Stack, dan auto-save PostgreSQL. |
-| **CORE-03** | Smart Document Drop | Selesai (Dasar) | Upload / drag-and-drop PDF, `.txt`, dan `.md` (mode *Materi Kuliah* & *Soal Tugas*) dengan ekstraksi teks per halaman ke `document_chunks`, pratinjau file, serta tombol klip langsung di Karsa AI Agent. |
-| **CORE-05** | Actionable Task Card & Karsa AI Agent | Selesai | **Karsa AI Agent** (*Gemini Interactions API `gemini-3.5-flash-lite`*, Structured JSON Output) sadar isi kanvas & tampilan aktif (*Kanvas* / *Board Kanban 3 Kolom*) untuk membuat mindmap berpanah, memecah dokumen/catatan jadi Task Card dengan deadline akurat WIB (`+07:00`) dan *assignee* `@Nama`, plus mode Task Manual & urgensi tenggat. |
+| **CORE-01** | Workspace Dashboard | Selesai | 9 template kuliah dengan mini-preview SVG visual + strip galeri horizontal, *Live SVG Mini-Preview* kanvas, *auto-fetch* tanpa refresh, sidebar `Terakhir dibuka`, cari/urutkan, gabung via link/token, rename, hapus tunggal/massal, dan kontrol bagikan ala Figma/Drive. |
+| **CORE-02** | Responsive Infinite Canvas | Selesai | Kanvas tak terbatas dengan 3 pola kertas kuliah (*Kotak*, *Garis Buku*, *Polos*), pan & zoom (`20%–300%`, pinch 2 jari), Select/Marquee, Coret, Stabilo, Panah auto-snap berlabel, Teks berformat, 3 model Sticky Note (*Klasik*, *Kartu*, *Pil*) + Color Picker bebas, paste clipboard (`Ctrl+V`), ekspor **PNG 2x / PDF / Markdown**, dan mode *Read-Only* (`Viewer`). |
+| **CORE-03** | Smart Document Drop | Selesai (Dasar) | Upload / drag-and-drop / paste PDF, `.txt`, dan `.md` (mode *Materi Kuliah* & *Soal Tugas*) dengan ekstraksi teks per halaman ke `document_chunks`, pratinjau file, serta tombol klip langsung di Karsa AI. |
+| **CORE-05** | Actionable Task Card & Karsa AI | Selesai | **Karsa AI** (*Gemini Interactions API `gemini-3.5-flash-lite`*, Structured JSON Output) sadar isi kanvas & tampilan aktif (*Kanvas* / *Board Kanban 3 Kolom*) untuk membuat mindmap berpanah, memecah dokumen/catatan jadi Task Card dengan deadline akurat WIB (`+07:00`) dan *assignee* `@Nama`, plus mode Task Manual & urgensi tenggat. |
+| **CORE-07** | Real-Time Collaboration (Socket.io) | Selesai (Lokal) | Live cursor berlabel nama, *online presence* Avatar Stack, **live drag kartu & live stroke Pena/Stabilo (~30fps)**, sinkronisasi elemen/Kanban/AI tanpa refresh, auto-resync saat rekoneksi, serta kontrol akses `Editor` vs `Hanya Lihat` + undang email & reset Share Link. |
 
 ### Direncanakan — Final Build Session (7–16 Des 2026)
 
@@ -36,7 +37,7 @@ Dokumen spesifikasi lengkap tersedia di [`PRD.md`](./PRD.md) (MVP v1.2) dan pela
 | :--- | :--- | :--- | :--- |
 | **CORE-04** | Karsa AI Smart Input | Tahap Final | Voice Command (Web Speech API STT) & Camera Scan (Tesseract.js OCR) untuk menangkap suara dan foto catatan fisik ke teks mentah. |
 | **CORE-06** | Auto-Resource Placement | Tahap Final | Gemini Text Embeddings disimpan pada `document_chunks.embedding` (`JSONB`) + perhitungan Cosine Similarity di server untuk menempelkan kartu referensi + auto-connector otomatis. |
-| **CORE-07** | Real-Time Collaboration | Tahap Final | Live cursor berlabel nama dan sinkronisasi teks serta coretan dasar via Socket.io pada Docker VPS. |
+| **CORE-07** | Deployment Docker VPS | Tahap Final | Paket Docker & Docker Compose (`Next.js + Socket.io + PostgreSQL + prisma migrate deploy`) untuk deployment stabil di VPS. |
 
 ---
 
@@ -44,6 +45,7 @@ Dokumen spesifikasi lengkap tersedia di [`PRD.md`](./PRD.md) (MVP v1.2) dan pela
 
 - **Framework:** Next.js 16 (App Router), React 19, TypeScript 5, Tailwind CSS 4
 - **Database & ORM:** PostgreSQL standar + Prisma ORM 7 (`@prisma/adapter-pg`, `pg`)
+- **Real-Time Engine:** Socket.io (`server/realtime.ts` + `socket.io-client`) dengan otorisasi token HMAC-SHA256
 - **AI Engine:** Google Gemini Interactions API (`gemini-3.5-flash-lite`, Structured JSON Output)
 - **Document Parsing:** `unpdf` (ekstraksi teks PDF per halaman) + parser teks/markdown
 - **Validasi & Ikon:** Zod 4, Lucide React
@@ -52,7 +54,7 @@ Dokumen spesifikasi lengkap tersedia di [`PRD.md`](./PRD.md) (MVP v1.2) dan pela
 
 ```text
 app/            # Next.js App Router (halaman, layout, API route handler tipis)
-modules/        # Modul domain (auth, workspaces, canvas, documents, tasks, ai)
+modules/        # Modul domain (auth, workspaces, canvas, documents, tasks, ai, realtime)
   <domain>/
     *.schema.ts       # Skema Zod & tipe DTO
     *.repository.ts   # Query Prisma ORM
@@ -60,8 +62,10 @@ modules/        # Modul domain (auth, workspaces, canvas, documents, tasks, ai)
     components/       # Komponen UI khusus domain
     hooks/            # Client hooks khusus domain
 components/     # Komponen UI reusable & landing page
-lib/            # Utilitas inti (prisma, env, auth-session, storage, document-parser, ai/gemini)
-prisma/         # Skema database (schema.prisma) & riwayat migrasi SQL
+lib/            # Utilitas inti (prisma, env, auth-session, realtime-token, storage, document-parser, ai/gemini)
+server/         # Server Socket.io real-time (realtime.ts)
+scripts/        # Launcher single-command dev (dev.mjs: Next.js + Socket.io)
+prisma/         # Skema database (schema.prisma) & migrasi SQL
 ```
 
 ---
@@ -121,9 +125,12 @@ prisma/         # Skema database (schema.prisma) & riwayat migrasi SQL
 
 | Perintah | Keterangan |
 | :--- | :--- |
-| `npm run dev` | Menjalankan server pengembangan lokal (`http://localhost:3000`) |
+| `npm run dev` | Menjalankan Next.js (`http://localhost:3000`) & server Socket.io (`http://localhost:3001`) sekaligus |
+| `npm run dev:web` | Menjalankan Next.js saja tanpa server real-time |
+| `npm run dev:realtime` | Menjalankan server Socket.io real-time secara terpisah |
 | `npm run build` | Build produksi Next.js |
-| `npm run start` | Menjalankan hasil build produksi |
+| `npm run start` | Menjalankan hasil build produksi Next.js |
+| `npm run start:realtime` | Menjalankan server Socket.io untuk lingkungan produksi |
 | `npm run lint` | Menjalankan pemeriksaan ESLint |
 | `npm run db:migrate` | Menjalankan migrasi Prisma pada database lokal |
 | `npm run db:deploy` | Menerapkan migrasi Prisma untuk lingkungan produksi / Docker VPS |
@@ -138,6 +145,6 @@ Panduan lengkap perintah Prisma & catatan deployment Docker VPS tersedia di [`PR
 
 Sesuai ketentuan keterbukaan kompetisi STACK 2026 GDGoC ITB:
 
-1. **Library Open-Source:** Next.js, React, Tailwind CSS, Prisma ORM, `pg`, `zod`, `unpdf`, dan `lucide-react` digunakan sebagaimana tercantum pada [`package.json`](./package.json).
+1. **Library Open-Source:** Next.js, React, Tailwind CSS, Prisma ORM, `pg`, `socket.io`, `socket.io-client`, `zod`, `unpdf`, dan `lucide-react` digunakan sebagaimana tercantum pada [`package.json`](./package.json).
 2. **Layanan AI dalam Aplikasi:** SpaceKarsa menggunakan Google Gemini API (`v1beta/interactions`) untuk mengubah input teks maupun teks hasil ekstraksi dokumen menjadi *Actionable Task Card* terstruktur dalam format JSON.
 3. **Peran AI Coding Assistant:** Selama pengembangan prototipe, tim memanfaatkan AI coding assistant untuk membantu scaffolding arsitektur kode, penulisan skema validasi, refactoring komponen UI, dan debugging. Seluruh keputusan arsitektur, pengujian fungsional, dan integrasi sistem direview dan diverifikasi oleh tim.

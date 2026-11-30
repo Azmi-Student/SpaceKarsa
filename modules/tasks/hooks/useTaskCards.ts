@@ -47,6 +47,7 @@ export function useTaskCards(
       courseTag?: string | null;
       subtasks: TaskSubtask[];
       deadline?: string | null;
+      status?: TaskStatus;
       posX: number;
       posY: number;
     }): Promise<TaskCardItem | null> => {
@@ -59,7 +60,7 @@ export function useTaskCards(
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             ...input,
-            status: "todo",
+            status: input.status ?? "todo",
             sourceType: "manual",
           }),
         });

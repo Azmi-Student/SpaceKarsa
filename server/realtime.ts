@@ -12,6 +12,8 @@ import {
   elementDeleteEventSchema,
   elementUpdateEventSchema,
   pickCursorColor,
+  strokeLiveEndEventSchema,
+  strokeLiveEventSchema,
   syncBatchEventSchema,
   taskCreateEventSchema,
   taskDeleteEventSchema,
@@ -127,6 +129,7 @@ io.on("connection", (socket) => {
   });
 
   socket.on("element:create", (raw: unknown) => {
+    if (!claims.canEdit) return;
     const parsed = elementCreateEventSchema.safeParse(raw);
     if (!parsed.success) return;
     if (parsed.data.element.workspaceId !== claims.workspaceId) return;
@@ -134,18 +137,21 @@ io.on("connection", (socket) => {
   });
 
   socket.on("element:update", (raw: unknown) => {
+    if (!claims.canEdit) return;
     const parsed = elementUpdateEventSchema.safeParse(raw);
     if (!parsed.success) return;
     socket.to(room).emit("element:update", parsed.data);
   });
 
   socket.on("element:delete", (raw: unknown) => {
+    if (!claims.canEdit) return;
     const parsed = elementDeleteEventSchema.safeParse(raw);
     if (!parsed.success) return;
     socket.to(room).emit("element:delete", parsed.data);
   });
 
   socket.on("task:create", (raw: unknown) => {
+    if (!claims.canEdit) return;
     const parsed = taskCreateEventSchema.safeParse(raw);
     if (!parsed.success) return;
     if (parsed.data.taskCard.workspaceId !== claims.workspaceId) return;
@@ -153,24 +159,28 @@ io.on("connection", (socket) => {
   });
 
   socket.on("task:update", (raw: unknown) => {
+    if (!claims.canEdit) return;
     const parsed = taskUpdateEventSchema.safeParse(raw);
     if (!parsed.success) return;
     socket.to(room).emit("task:update", parsed.data);
   });
 
   socket.on("task:delete", (raw: unknown) => {
+    if (!claims.canEdit) return;
     const parsed = taskDeleteEventSchema.safeParse(raw);
     if (!parsed.success) return;
     socket.to(room).emit("task:delete", parsed.data);
   });
 
   socket.on("workspace:title", (raw: unknown) => {
+    if (!claims.canEdit) return;
     const parsed = workspaceTitleEventSchema.safeParse(raw);
     if (!parsed.success) return;
     socket.to(room).emit("workspace:title", parsed.data);
   });
 
   socket.on("sync:batch", (raw: unknown) => {
+    if (!claims.canEdit) return;
     const parsed = syncBatchEventSchema.safeParse(raw);
     if (!parsed.success) return;
     const validElements = parsed.data.elements.filter(
@@ -183,6 +193,26 @@ io.on("connection", (socket) => {
     socket.to(room).emit("sync:batch", {
       elements: validElements,
       taskCards: validTasks,
+    });
+  });
+
+  socket.on("stroke:live", (raw: unknown) => {
+    if (!claims.canEdit) return;
+    const parsed = strokeLiveEventSchema.safeParse(raw);
+    if (!parsed.success) return;
+    socket.to(room).emit("stroke:live", {
+      socketId: socket.id,
+      ...parsed.data,
+    });
+  });
+
+  socket.on("stroke:live:end", (raw: unknown) => {
+    if (!claims.canEdit) return;
+    const parsed = strokeLiveEndEventSchema.safeParse(raw);
+    if (!parsed.success) return;
+    socket.to(room).emit("stroke:live:end", {
+      socketId: socket.id,
+      strokeId: parsed.data.strokeId,
     });
   });
 

@@ -1,19 +1,33 @@
 "use client";
 
-import { Check, Link2 } from "lucide-react";
+import { Check, Link2, Lock } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 
 interface ShareLinkButtonProps {
   shareToken: string;
   compact?: boolean;
+  disabled?: boolean;
 }
 
 export function ShareLinkButton({
   shareToken,
   compact = false,
+  disabled = false,
 }: ShareLinkButtonProps) {
   const [copied, setCopied] = useState(false);
+
+  if (disabled) {
+    return (
+      <span
+        title="Akses Share Link dibatasi oleh pemilik kanvas"
+        className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 text-xs font-medium text-zinc-400"
+      >
+        <Lock className="h-3.5 w-3.5" />
+        <span>Dibatasi</span>
+      </span>
+    );
+  }
 
   async function handleCopy() {
     const url = `${window.location.origin}/join/${shareToken}`;

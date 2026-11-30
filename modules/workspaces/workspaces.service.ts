@@ -2,37 +2,40 @@ import { randomBytes, randomUUID } from "node:crypto";
 import type { Prisma } from "@/generated/prisma/client";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import { deleteStoredDirectory } from "@/lib/storage";
+import { resolveStickyPreviewHex } from "@/modules/canvas/canvas.constants";
 import { buildCanvasTemplateElements } from "@/modules/canvas/canvas.templates";
 import {
-  addWorkspaceCollaboratorIfAbsent,
+  addWorkspaceMemberIfAbsent,
   createWorkspaceWithCreator,
   deleteWorkspaceById,
+  findUserByEmailForInvite,
   findWorkspaceByShareToken,
   findWorkspaceForMember,
+  findWorkspaceMembership,
   listMembersByWorkspaceId,
   listOwnedWorkspaceTitles,
   listWorkspacesForUser,
+  removeWorkspaceMemberRecord,
+  updateWorkspaceMemberRoleRecord,
+  updateWorkspaceShareSettingsRecord,
   updateWorkspaceTitle,
+  upsertWorkspaceMemberRole,
 } from "./workspaces.repository";
 import {
+  memberUserIdSchema,
   shareTokenSchema,
   workspaceIdSchema,
   type CreateWorkspaceInput,
+  type InviteMemberInput,
   type RenameWorkspaceInput,
+  type UpdateMemberRoleInput,
+  type UpdateShareSettingsInput,
   type WorkspaceMemberSummary,
   type WorkspacePreviewItem,
   type WorkspaceSummary,
 } from "./workspaces.schema";
 
 type WorkspaceRow = Awaited<ReturnType<typeof listWorkspacesForUser>>[number];
-
-const STICKY_PREVIEW_COLORS: Record<string, { fill: string; stroke: string }> = {
-  amber: { fill: "#fef3c7", stroke: "#fcd34d" },
-  emerald: { fill: "#d1fae5", stroke: "#6ee7b7" },
-  sky: { fill: "#e0f2fe", stroke: "#7dd3fc" },
-  rose: { fill: "#ffe4e6", stroke: "#fda4af" },
-  indigo: { fill: "#e0e7ff", stroke: "#a5b4fc" },
-};
 
 function buildWorkspacePreview(row: WorkspaceRow): WorkspacePreviewItem[] {
   type RawBox = {
@@ -65,11 +68,7 @@ function buildWorkspacePreview(row: WorkspaceRow): WorkspacePreviewItem[] {
     if (el.type === "sticky") {
       const colorKey =
         typeof payload.color === "string" ? payload.color : "amber";
-      const palette =
-        STICKY_PREVIEW_COLORS[colorKey] ??
-        (/^#[0-9a-fA-F]{6}$/.test(colorKey)
-          ? { fill: colorKey, stroke: "rgba(24, 24, 27, 0.22)" }
-          : STICKY_PREVIEW_COLORS.amber);
+      const palette = resolveStickyPreviewHex(colorKey);
       const w = typeof payload.width === "number" ? payload.width : 224;
       const h = typeof payload.height === "number" ? payload.height : 184;
       const box: RawBox = {
@@ -244,6 +243,8 @@ function toWorkspaceSummary(row: WorkspaceRow): WorkspaceSummary {
     id: row.id,
     title: row.title,
     shareToken: row.shareToken,
+    linkShareEnabled: row.linkShareEnabled,
+    linkShareRole: row.linkShareRole,
     ownerId: row.ownerId,
     ownerName: row.owner.name,
     accessRole: membership?.accessRole ?? "collaborator",
@@ -292,18 +293,41 @@ export async function getWorkspaceForUser(
   return toWorkspaceSummary(workspace);
 }
 
+export async function assertWorkspaceWriteAccess(
+  workspaceId: string,
+  userId: string,
+): Promise<WorkspaceSummary> {
+  const { workspace, membership } = await assertWorkspaceAccess(
+    workspaceId,
+    userId,
+  );
+  if (membership.accessRole === "viewer") {
+    throw new ForbiddenError(
+      "Akses kamu hanya Lihat (Viewer). Hubungi pemilik kanvas untuk izin Edit.",
+    );
+  }
+  return toWorkspaceSummary(workspace);
+}
+
+async function listFormattedMembers(
+  workspaceId: string,
+): Promise<WorkspaceMemberSummary[]> {
+  const rows = await listMembersByWorkspaceId(workspaceId);
+  return rows.map((row) => ({
+    userId: row.userId,
+    name: row.user.name,
+    email: row.user.email,
+    avatarUrl: row.user.avatarUrl,
+    accessRole: row.accessRole,
+  }));
+}
+
 export async function listWorkspaceMembersForUser(
   workspaceId: string,
   userId: string,
 ): Promise<WorkspaceMemberSummary[]> {
   const { workspace } = await assertWorkspaceAccess(workspaceId, userId);
-  const rows = await listMembersByWorkspaceId(workspace.id);
-  return rows.map((row) => ({
-    userId: row.userId,
-    name: row.user.name,
-    avatarUrl: row.user.avatarUrl,
-    accessRole: row.accessRole,
-  }));
+  return listFormattedMembers(workspace.id);
 }
 
 function extractShareToken(rawInput: string): string {
@@ -497,7 +521,22 @@ export async function joinWorkspaceByShareToken(
     throw new NotFoundError("Share Link tidak valid atau kanvas sudah dihapus.");
   }
 
-  await addWorkspaceCollaboratorIfAbsent(workspace.id, userId);
+  const existingMembership = await findWorkspaceMembership(
+    workspace.id,
+    userId,
+  );
+
+  if (!existingMembership) {
+    if (!workspace.linkShareEnabled) {
+      throw new ForbiddenError(
+        "Akses melalui Share Link sedang dibatasi oleh pemilik kanvas. Minta pemilik mengundangmu lewat email atau mengaktifkan akses link.",
+      );
+    }
+
+    const grantedRole =
+      workspace.linkShareRole === "viewer" ? "viewer" : "collaborator";
+    await addWorkspaceMemberIfAbsent(workspace.id, userId, grantedRole);
+  }
 
   return {
     workspaceId: workspace.id,
@@ -511,4 +550,153 @@ export async function joinWorkspaceByLinkOrToken(
 ): Promise<{ workspaceId: string; title: string }> {
   const token = extractShareToken(linkOrToken);
   return joinWorkspaceByShareToken(token, userId);
+}
+
+export async function inviteWorkspaceMemberByEmail(
+  workspaceId: string,
+  actorUserId: string,
+  input: InviteMemberInput,
+): Promise<{ members: WorkspaceMemberSummary[]; invitedName: string }> {
+  const { workspace, membership } = await assertWorkspaceAccess(
+    workspaceId,
+    actorUserId,
+  );
+
+  if (membership.accessRole !== "creator") {
+    throw new ForbiddenError(
+      "Hanya pemilik kanvas yang dapat mengundang anggota lewat email.",
+    );
+  }
+
+  const targetUser = await findUserByEmailForInvite(input.email);
+  if (!targetUser || targetUser.isGuest) {
+    throw new NotFoundError(
+      `Akun dengan email ${input.email} belum terdaftar di SpaceKarsa. Minta temanmu mendaftar dulu atau bagikan Share Link.`,
+    );
+  }
+
+  if (targetUser.id === workspace.ownerId) {
+    throw new ValidationError("Pemilik kanvas sudah memiliki akses penuh.");
+  }
+
+  await upsertWorkspaceMemberRole(workspace.id, targetUser.id, input.accessRole);
+  const members = await listFormattedMembers(workspace.id);
+
+  return { members, invitedName: targetUser.name };
+}
+
+export async function updateWorkspaceMemberRole(
+  workspaceId: string,
+  actorUserId: string,
+  rawTargetUserId: string,
+  input: UpdateMemberRoleInput,
+): Promise<{ members: WorkspaceMemberSummary[] }> {
+  const targetUserId = memberUserIdSchema.parse(rawTargetUserId);
+  const { workspace, membership } = await assertWorkspaceAccess(
+    workspaceId,
+    actorUserId,
+  );
+
+  if (membership.accessRole !== "creator") {
+    throw new ForbiddenError(
+      "Hanya pemilik kanvas yang dapat mengubah izin akses anggota.",
+    );
+  }
+
+  if (targetUserId === workspace.ownerId) {
+    throw new ValidationError("Peran pemilik kanvas tidak dapat diubah.");
+  }
+
+  const targetMembership = await findWorkspaceMembership(
+    workspace.id,
+    targetUserId,
+  );
+  if (!targetMembership) {
+    throw new NotFoundError("Anggota tidak ditemukan di kanvas ini.");
+  }
+
+  await updateWorkspaceMemberRoleRecord(
+    workspace.id,
+    targetUserId,
+    input.accessRole,
+  );
+  const members = await listFormattedMembers(workspace.id);
+  return { members };
+}
+
+export async function removeWorkspaceMember(
+  workspaceId: string,
+  actorUserId: string,
+  rawTargetUserId: string,
+): Promise<{
+  removedUserId: string;
+  selfRemoved: boolean;
+  members: WorkspaceMemberSummary[];
+}> {
+  const targetUserId = memberUserIdSchema.parse(rawTargetUserId);
+  const { workspace, membership } = await assertWorkspaceAccess(
+    workspaceId,
+    actorUserId,
+  );
+
+  if (targetUserId === workspace.ownerId) {
+    throw new ValidationError("Pemilik kanvas tidak dapat dikeluarkan.");
+  }
+
+  const isSelfLeave = targetUserId === actorUserId;
+  if (!isSelfLeave && membership.accessRole !== "creator") {
+    throw new ForbiddenError(
+      "Hanya pemilik kanvas yang dapat mengeluarkan anggota lain.",
+    );
+  }
+
+  const targetMembership = await findWorkspaceMembership(
+    workspace.id,
+    targetUserId,
+  );
+  if (!targetMembership) {
+    throw new NotFoundError("Anggota tidak ditemukan di kanvas ini.");
+  }
+
+  await removeWorkspaceMemberRecord(workspace.id, targetUserId);
+  const members = isSelfLeave ? [] : await listFormattedMembers(workspace.id);
+
+  return {
+    removedUserId: targetUserId,
+    selfRemoved: isSelfLeave,
+    members,
+  };
+}
+
+export async function updateWorkspaceShareSettings(
+  workspaceId: string,
+  actorUserId: string,
+  input: UpdateShareSettingsInput,
+): Promise<WorkspaceSummary> {
+  const { workspace, membership } = await assertWorkspaceAccess(
+    workspaceId,
+    actorUserId,
+  );
+
+  if (membership.accessRole !== "creator") {
+    throw new ForbiddenError(
+      "Hanya pemilik kanvas yang dapat mengubah pengaturan bagikan.",
+    );
+  }
+
+  const updated = await updateWorkspaceShareSettingsRecord(
+    workspace.id,
+    actorUserId,
+    {
+      ...(input.linkShareEnabled !== undefined
+        ? { linkShareEnabled: input.linkShareEnabled }
+        : {}),
+      ...(input.linkShareRole !== undefined
+        ? { linkShareRole: input.linkShareRole }
+        : {}),
+      ...(input.regenerateToken ? { shareToken: generateShareToken() } : {}),
+    },
+  );
+
+  return toWorkspaceSummary(updated);
 }

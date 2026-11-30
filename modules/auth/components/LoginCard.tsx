@@ -232,7 +232,7 @@ export function LoginCard({
                   disabled={isBusy}
                   className="cursor-pointer rounded-md px-2 py-1 text-xs font-medium text-zinc-500 transition-colors hover:text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600/30"
                 >
-                  {showPassword ? "Hide" : "Show"}
+                  {showPassword ? "Tutup" : "Lihat"}
                 </button>
               }
             />

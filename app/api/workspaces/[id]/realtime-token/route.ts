@@ -21,6 +21,7 @@ export async function GET(
       userId: user.id,
       name: user.name,
       avatarUrl: user.avatarUrl,
+      canEdit: workspace.accessRole !== "viewer",
     });
 
     return ok({ token });

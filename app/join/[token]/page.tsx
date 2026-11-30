@@ -1,9 +1,14 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { AppError } from "@/lib/errors";
 import { requirePageUser } from "@/modules/auth/auth.service";
 import { joinWorkspaceByShareToken } from "@/modules/workspaces/workspaces.service";
+
+export const metadata: Metadata = {
+  title: "Bergabung ke Kanvas",
+};
 
 interface JoinPageProps {
   params: Promise<{ token: string }>;

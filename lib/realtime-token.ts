@@ -9,6 +9,7 @@ const realtimeTokenPayloadSchema = z.object({
   userId: z.string().uuid(),
   name: z.string().min(1).max(120),
   avatarUrl: z.string().nullable(),
+  canEdit: z.boolean().default(true),
   exp: z.number().int(),
 });
 

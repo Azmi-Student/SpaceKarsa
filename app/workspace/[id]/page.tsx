@@ -1,4 +1,5 @@
 import { ArrowLeft } from "lucide-react";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { AppError } from "@/lib/errors";
@@ -10,6 +11,10 @@ import {
   getWorkspaceForUser,
   listWorkspaceMembersForUser,
 } from "@/modules/workspaces/workspaces.service";
+
+export const metadata: Metadata = {
+  title: "Kanvas",
+};
 
 interface WorkspacePageProps {
   params: Promise<{ id: string }>;

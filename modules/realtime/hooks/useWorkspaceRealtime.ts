@@ -13,6 +13,7 @@ import type {
   PresenceUser,
   RealtimeBatchPayload,
   RemoteCursor,
+  RemoteLiveStroke,
   TaskUpdateEvent,
 } from "../realtime.schema";
 
@@ -27,6 +28,9 @@ interface RealtimeCallbacks {
   onRemoteTaskDelete: (taskId: string) => void;
   onRemoteWorkspaceTitle: (title: string) => void;
   onRemoteSyncBatch: (batch: RealtimeBatchPayload) => void;
+  onRemoteStrokeLive: (stroke: RemoteLiveStroke) => void;
+  onRemoteStrokeLiveEnd: (strokeId: string, socketId?: string) => void;
+  onRemoteSocketLeave: (socketId: string) => void;
 }
 
 interface RealtimeTokenApiResponse {
@@ -36,7 +40,8 @@ interface RealtimeTokenApiResponse {
   };
 }
 
-const CURSOR_THROTTLE_MS = 45;
+const CURSOR_THROTTLE_MS = 33;
+const STROKE_LIVE_THROTTLE_MS = 33;
 const CURSOR_STALE_MS = 7000;
 
 function resolveRealtimeUrl(): string {
@@ -60,6 +65,7 @@ export function useWorkspaceRealtime(
   const socketRef = useRef<Socket | null>(null);
   const callbacksRef = useRef(callbacks);
   const lastCursorSentAtRef = useRef(0);
+  const lastStrokeSentAtRef = useRef(0);
 
   useEffect(() => {
     callbacksRef.current = callbacks;
@@ -134,6 +140,7 @@ export function useWorkspaceRealtime(
           setRemoteCursors((prev) =>
             prev.filter((c) => c.socketId !== payload.socketId),
           );
+          callbacksRef.current.onRemoteSocketLeave(payload.socketId);
         });
 
         socket.on(
@@ -191,6 +198,29 @@ export function useWorkspaceRealtime(
             });
           }
         });
+
+        socket.on("stroke:live", (payload: RemoteLiveStroke) => {
+          if (
+            !cancelled &&
+            payload?.strokeId &&
+            Array.isArray(payload.points) &&
+            payload.points.length >= 2
+          ) {
+            callbacksRef.current.onRemoteStrokeLive(payload);
+          }
+        });
+
+        socket.on(
+          "stroke:live:end",
+          (payload: { strokeId?: string; socketId?: string }) => {
+            if (!cancelled && payload?.strokeId) {
+              callbacksRef.current.onRemoteStrokeLiveEnd(
+                payload.strokeId,
+                payload.socketId,
+              );
+            }
+          },
+        );
       } catch {
         if (!cancelled) setConnectionStatus("offline");
       }
@@ -290,6 +320,24 @@ export function useWorkspaceRealtime(
     socket.emit("sync:batch", batch);
   }, []);
 
+  const emitStrokeLive = useCallback(
+    (stroke: Omit<RemoteLiveStroke, "socketId">) => {
+      const socket = socketRef.current;
+      if (!socket?.connected) return;
+      const now = performance.now();
+      if (now - lastStrokeSentAtRef.current < STROKE_LIVE_THROTTLE_MS) return;
+      lastStrokeSentAtRef.current = now;
+      socket.emit("stroke:live", stroke);
+    },
+    [],
+  );
+
+  const emitStrokeLiveEnd = useCallback((strokeId: string) => {
+    const socket = socketRef.current;
+    if (!socket?.connected) return;
+    socket.emit("stroke:live:end", { strokeId });
+  }, []);
+
   return {
     connectionStatus,
     onlineUsers,
@@ -304,5 +352,7 @@ export function useWorkspaceRealtime(
     emitTaskDelete,
     emitWorkspaceTitle,
     emitSyncBatch,
+    emitStrokeLive,
+    emitStrokeLiveEnd,
   };
 }

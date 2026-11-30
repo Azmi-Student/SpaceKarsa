@@ -16,10 +16,16 @@ import type { TaskSourceType } from "@/generated/prisma/client";
 import type { WorkspaceMemberSummary } from "@/modules/workspaces/workspaces.schema";
 import type { TaskPatchPayload } from "../hooks/useTaskCards";
 import {
-  deriveStatusFromSubtasks,
+  addSubtaskItem,
+  assignSubtaskItem,
   getDeadlineBadgeMeta,
+  MAX_TASK_SUBTASKS,
+  removeSubtaskItem,
+  renameSubtaskItem,
   TASK_STATUS_META,
   TASK_STATUS_ORDER,
+  toDatetimeLocalValue,
+  toggleSubtaskItem,
 } from "../tasks.presenter";
 import type { TaskCardItem, TaskSubtask } from "../tasks.schema";
 
@@ -34,22 +40,12 @@ interface TaskCardNodeProps {
   onDelete: () => void;
 }
 
-const MAX_SUBTASKS = 30;
-
 const SOURCE_LABELS: Record<TaskSourceType, string> = {
   manual: "Manual",
   drop: "Karsa AI · Dokumen",
   voice: "Karsa AI · Suara",
   ocr: "Karsa AI · Kamera",
 };
-
-function toDatetimeLocalValue(iso: string | null): string {
-  if (!iso) return "";
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "";
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
 
 export function TaskCardNode({
   taskCard,
@@ -110,19 +106,11 @@ export function TaskCardNode({
   }
 
   function handleToggleSubtask(subtaskId: string) {
-    const nextSubtasks = taskCard.subtasks.map((item) =>
-      item.id === subtaskId ? { ...item, done: !item.done } : item,
-    );
-    const nextStatus = deriveStatusFromSubtasks(nextSubtasks, taskCard.status);
-    onUpdate({ subtasks: nextSubtasks, status: nextStatus });
+    onUpdate(toggleSubtaskItem(taskCard.subtasks, subtaskId, taskCard.status));
   }
 
   function handleRemoveSubtask(subtaskId: string) {
-    const nextSubtasks = taskCard.subtasks.filter(
-      (item) => item.id !== subtaskId,
-    );
-    const nextStatus = deriveStatusFromSubtasks(nextSubtasks, taskCard.status);
-    onUpdate({ subtasks: nextSubtasks, status: nextStatus });
+    onUpdate(removeSubtaskItem(taskCard.subtasks, subtaskId, taskCard.status));
     if (editingSubtaskId === subtaskId) {
       setEditingSubtaskId(null);
       setDraftSubtaskText("");
@@ -135,39 +123,34 @@ export function TaskCardNode({
   }
 
   function commitEditSubtask(subtaskId: string) {
-    const trimmed = draftSubtaskText.trim();
+    const nextSubtasks = renameSubtaskItem(
+      taskCard.subtasks,
+      subtaskId,
+      draftSubtaskText,
+    );
     setEditingSubtaskId(null);
     setDraftSubtaskText("");
-    if (!trimmed) return;
-
-    const current = taskCard.subtasks.find((item) => item.id === subtaskId);
-    if (!current || current.text === trimmed) return;
-
-    const nextSubtasks = taskCard.subtasks.map((item) =>
-      item.id === subtaskId ? { ...item, text: trimmed } : item,
-    );
-    onUpdate({ subtasks: nextSubtasks });
+    if (nextSubtasks) {
+      onUpdate({ subtasks: nextSubtasks });
+    }
   }
 
   function handleAssignSubtask(subtaskId: string, assigneeName: string | null) {
-    const nextSubtasks = taskCard.subtasks.map((item) =>
-      item.id === subtaskId ? { ...item, assigneeName } : item,
-    );
-    onUpdate({ subtasks: nextSubtasks });
+    onUpdate({
+      subtasks: assignSubtaskItem(taskCard.subtasks, subtaskId, assigneeName),
+    });
     setAssigningSubtaskId(null);
   }
 
   function handleAddSubtask(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const trimmed = newSubtaskText.trim();
-    if (!trimmed || taskCard.subtasks.length >= MAX_SUBTASKS) return;
-
-    const nextSubtasks: TaskSubtask[] = [
-      ...taskCard.subtasks,
-      { id: crypto.randomUUID(), text: trimmed, done: false },
-    ];
-    const nextStatus = deriveStatusFromSubtasks(nextSubtasks, taskCard.status);
-    onUpdate({ subtasks: nextSubtasks, status: nextStatus });
+    const next = addSubtaskItem(
+      taskCard.subtasks,
+      newSubtaskText,
+      taskCard.status,
+    );
+    if (!next) return;
+    onUpdate(next);
     setNewSubtaskText("");
   }
 
@@ -562,7 +545,7 @@ export function TaskCardNode({
         </ul>
 
         {/* Inline Add Subtask when selected */}
-        {isSelected && isInteractive && taskCard.subtasks.length < MAX_SUBTASKS && (
+        {isSelected && isInteractive && taskCard.subtasks.length < MAX_TASK_SUBTASKS && (
           <form
             onSubmit={handleAddSubtask}
             onPointerDown={(event) => event.stopPropagation()}

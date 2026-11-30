@@ -3,7 +3,7 @@
 > **Proyek:** SpaceKarsa: Infinite AI Study Canvas  
 > **Kompetisi:** STACK 2026 GDGoC ITB — Case 1: *Smarter Campus and Learning*  
 > **Tim:** polindra goes to itb (Muhamad Azmi Agil, Bintang Julian Hidayat, Romi Setiawan)  
-> **Pembaruan Terakhir:** 29 November 2026  
+> **Pembaruan Terakhir:** 30 November 2026  
 > **Acuan Spesifikasi:** [`PRD.md`](./PRD.md) (MVP v1.2)
 
 ---
@@ -21,7 +21,7 @@
 | **CORE-04** | Karsa AI Smart Input (Voice STT & Camera OCR) | Final (7–16 Des) | Belum Dimulai | 0% |
 | **CORE-05** | Actionable Task Card (Gemini Structured Output) | Semifinal (30 Nov) | Selesai | 100% |
 | **CORE-06** | Auto-Resource Placement (Embeddings + Cosine Similarity) | Final (7–16 Des) | Belum Dimulai | 0% |
-| **CORE-07** | Real-Time Collaboration (Socket.io + Docker VPS) | Semifinal → Final | Socket.io Aktif (Docker VPS di Final) | 75% |
+| **CORE-07** | Real-Time Collaboration (Socket.io + Docker VPS) | Semifinal → Final | Socket.io Live Penuh (Docker VPS di Final) | 85% |
 
 ---
 
@@ -34,20 +34,22 @@
 - [x] **AUTH-03 — Session & Link Redirect:** Cookie sesi HTTP-only bertanda tangan HMAC-SHA256, redirect otomatis ke kanvas tujuan setelah login melalui `/join/[token]`, dan isolasi cache sesi antar akun saat berpindah pengguna.
 
 ### Workspace Dashboard (`modules/workspaces/`, `app/dashboard/`)
-- [x] **CRUD Workspace:** Buat papan baru, ubah nama (*inline* maupun dari kartu), hapus tunggal, dan salin *Share Link*.
-- [x] **Live SVG Mini-Preview:** Tiap kartu workspace menampilkan pratinjau vektor nyata dari elemen kanvas & kartu tugas yang ada di dalamnya.
-- [x] **5 Template Belajar + Strip Mulai Cepat:** *Kanvas Kosong*, *Tugas Kelompok*, *Catatan Kuliah (Cornell Visual)*, *Mindmap Konsep*, dan *Persiapan UTS/UAS*, lengkap dengan penomoran otomatis untuk judul kembar `(2)`, `(3)`.
+- [x] **CRUD Workspace & Auto-Fetch:** Buat papan baru, ubah nama (*inline* maupun dari kartu), hapus tunggal, serta *auto-fetch* otomatis (`GET /api/workspaces`) saat kembali dari kanvas, ganti filter, atau fokus tab kembali sehingga papan bersama selalu segar tanpa refresh.
+- [x] **Live SVG Mini-Preview & Sidebar Pintas:** Tiap kartu workspace menampilkan pratinjau vektor nyata berlatar kertas kotak SpaceKarsa; sidebar `sticky` dilengkapi daftar **Terakhir dibuka** dan logo klik-kembali ke Beranda.
+- [x] **9 Template Belajar + Galeri Mini-Preview Visual:** *Kanvas Kosong*, *Tugas Kelompok*, *Catatan Kuliah (Cornell)*, *Mindmap Konsep*, *Persiapan UTS/UAS*, *Flowchart Sistem*, *Rencana Proyek & Skripsi*, *Analisis SWOT (2×2)*, dan *Outline Presentasi* — seluruhnya dilengkapi mini-preview SVG otomatis, strip galeri horizontal bebas scrollbar (dengan tombol geser `‹` `›` & *Lihat semua*), serta penomoran otomatis untuk judul kembar `(2)`, `(3)`.
+- [x] **Share & Kontrol Akses ala Figma/Drive (`ShareWorkspaceModal`):** Undang kolaborator lewat email terdaftar, atur izin peran per anggota (`Editor` / `Hanya Lihat`), cabut akses atau keluar dari kanvas, toggle akses umum (*Siapa saja dengan link* vs *Dibatasi*), pilih peran default link, **Reset Link** untuk menghanguskan tautan lama, serta kirim cepat ke WhatsApp.
 - [x] **Navigasi & Manajemen Massal:** Pencarian, sortir (*Terbaru*, *Nama A–Z*, *Terlama*), modal *Gabung* via link/token kolaborasi, mode *Pilih* + hapus massal dengan popup konfirmasi terpusat.
 
 ### Responsive Infinite Canvas (`modules/canvas/`, `app/workspace/[id]/`)
+- [x] **Identitas Visual & 3 Pola Kertas Kuliah:** Latar khas SpaceKarsa dengan switcher 1 klik: **Kertas Kotak Kuliah** (*engineering grid* default), **Kertas Garis Buku**, dan **Polos**, lengkap dengan favicon SpaceKarsa & judul tab browser dinamis mengikuti nama kanvas.
 - [x] **Pan & Zoom Halus (`20%–300%`):** Tombol `-` / `100%` / `+` (snap kelipatan `20%` & status `disabled` di batas), scroll mouse/trackpad mengarah ke kursor, pintasan `Ctrl++`/`Ctrl+-`/`Ctrl+0` (termasuk Numpad), *pinch* 2 jari layar sentuh (termasuk di atas kartu), *Fit-to-Content* (`F`), dan *Fullscreen*.
 - [x] **Alat Kanvas Lengkap:**
-  - *Select & Marquee* (`V`) untuk blok banyak objek, *multi-drag*, **Rapikan otomatis (grid)**, `Ctrl+A`, `Ctrl+C`/`Ctrl+V`, `Ctrl+D`, geser presisi panah keyboard (`↑↓←→`), dan hapus massal.
+  - *Select & Marquee* (`V`) untuk blok banyak objek, *multi-drag*, **Rapikan otomatis (grid)**, `Ctrl+A`, `Ctrl+C`/`Ctrl+V` (termasuk tempel teks/file eksternal dari clipboard menjadi Sticky Note / dialog unggah dokumen), `Ctrl+D`, geser presisi panah keyboard (`↑↓←→`), dan hapus massal.
   - *Pan* (`H` / tahan `Space`), *Coret/Pen* (`P`), *Stabilo/Highlighter* (`M`), *Eraser* (`E`) — seluruh alat warna mendukung **5 warna preset + Color Picker bebas semua warna**.
   - *Smart Auto-Snap Connector* (`C`) dengan panah menempel ke sisi kartu, ujung bisa diseret ulang, warna bebas & label panah dapat diedit *inline*.
-  - *Teks* (`T`) dengan lebar otomatis, warna teks & latar bebas, format **B / I / U** serta perataan (**Kiri / Tengah / Kanan**), dan *Sticky Note* (`S`) *resizable* dengan warna bebas + kontras teks otomatis.
-- [x] **2-Layer HTML5 Canvas:** Layer panah berada di belakang kartu agar tidak menimpa teks kartu, sedangkan layer Pen/Stabilo berada di atas kartu agar bisa mencoret/menyorot langsung di atas catatan.
-- [x] **Produktivitas & Ekspor Kanvas:** *Undo/Redo*, **Context Menu klik kanan khusus kanvas** (*Tanya AI* pada teks terblok, *Salin Teks*, *Sorot pakai Stabilo*, *Salin/Tempel di sini*, *Duplikat*, *Bawa ke Depan*, *Ekspor PNG*), **Ekspor Kanvas ke PNG (2x Retina)**, **Toggle Grid Titik/Polos**, tombol **Task Card Manual** tersendiri di toolbar kiri, **custom tooltip instan**, sisipkan template di kanvas, blok catatan → 1 klik **Jadikan Task AI**, rename judul *inline*, **Avatar Stack** + popover daftar anggota, popover pintasan keyboard (`?`), `spellCheck={false}`, dan *auto-save* ke PostgreSQL.
+  - *Teks* (`T`) dengan lebar otomatis, warna teks & latar bebas, format **B / I / U** serta perataan (**Kiri / Tengah / Kanan**), dan *Sticky Note* (`S`) *resizable* dengan **3 model fungsional (`Klasik | Kartu | Pil`)** serta warna bebas + kontras teks otomatis.
+- [x] **2-Layer HTML5 Canvas & Mode Read-Only (`Viewer`):** Layer panah berada di belakang kartu dan layer Pen/Stabilo di atas kartu; pengguna dengan peran `viewer` tampil dalam mode **Hanya Lihat** yang tetap mendukung pan, zoom, `Kanvas | Board`, dan ekspor sambil mengunci seluruh aksi edit di UI, API, maupun WebSocket.
+- [x] **Ekspor Multi-Format & Produktivitas:** Menu **Ekspor Ruang Kerja** (*Gambar Kanvas PNG 2x HD*, *Cetak / Simpan PDF* lengkap visual + daftar tugas & catatan, *Unduh Ringkasan Markdown `.md`*, dan *Salin Markdown*), *Undo/Redo*, **Context Menu klik kanan khusus kanvas**, tombol **Buat Kartu Tugas** manual di toolbar kiri, **custom tooltip instan**, sisipkan 8 template di kanvas, blok catatan → 1 klik **Jadikan Task AI**, rename judul *inline*, **Avatar Stack** (sinkron live saat anggota baru bergabung), popover pintasan keyboard (`?`), optimasi mobile (`360px`+), dan *auto-save* ke PostgreSQL.
 
 ### Smart Document Drop — Tahap Dasar (`modules/documents/`)
 - [x] **Unggah & Drag-and-Drop:** Mendukung file `.pdf`, `.txt`, dan `.md` dengan pemilihan klasifikasi (*Soal Tugas* / *Materi Kuliah*).
@@ -78,16 +80,16 @@
 - [ ] Munculkan **Reference Card** di sebelah Task Card lengkap dengan ringkasan singkat, nama dokumen, nomor halaman relevan, serta **panah penghubung otomatis (*auto-connector*)**.
 
 ### CORE-07 — Real-Time Collaboration & Deployment VPS
-- [x] Integrasi server WebSocket **Socket.io** (`server/realtime.ts`, `modules/realtime/`, `app/api/workspaces/[id]/realtime-token/`) untuk *live cursor tracking* berlabel nama akun pengguna & indikator *online presence* di Avatar Stack.
-- [x] Sinkronisasi *real-time* pembaruan Sticky Note, Teks, Coretan, Panah, Dokumen, Task Card, Board Kanban, dan hasil Karsa AI Agent antar kolaborator dalam satu workspace tanpa refresh (dijalankan otomatis bersama Next.js lewat 1 perintah `npm run dev`).
+- [x] Integrasi server WebSocket **Socket.io** (`server/realtime.ts`, `modules/realtime/`, `app/api/workspaces/[id]/realtime-token/`) untuk *live cursor tracking* berlabel nama akun pengguna, *online presence* di Avatar Stack (otomatis memperbarui daftar anggota & `@Assignee` saat anggota baru bergabung), dan proteksi claim `canEdit` untuk peran `viewer`.
+- [x] **Live Streaming (~30fps) & Auto-Resync:** Geser kartu tunggal/multi-select, geser ujung panah, dan coretan Pena/Stabilo (`stroke:live`) ikut bergerak real-time di layar teman sebelum mouse dilepas, dilengkapi sinkronisasi penuh Sticky Note, Teks, Dokumen, Task Card, Board Kanban, dan hasil Karsa AI + *auto-resync* saat rekoneksi/offline (dijalankan otomatis bersama Next.js lewat 1 perintah `npm run dev`).
 - [ ] Konfigurasi **Docker & Docker Compose** (`node:20-slim` + `postgres:16-alpine` + Socket.io container + `prisma migrate deploy`) untuk deployment stabil di VPS.
 
 ---
 
 ## 3. Peningkatan Tambahan yang Sudah Diterapkan
 
-- [x] **Upgrade `CORE-05` menjadi Canvas-Native AI Agent (`modules/ai/`, `app/api/workspaces/[id]/ai/agent/`):** Panel mengambang **Karsa AI Agent** di sisi kanan yang sadar isi papan (Sticky Note, Teks, Task Card, Dokumen, dan daftar anggota) serta tampilan aktif (`Kanvas` vs `Board`), dilengkapi tombol klip (**Paperclip**) untuk unggah file PDF/teks langsung dari kotak chat (otomatis terpasang sebagai *Fokus Dokumen*), mampu mengobrol multi-turn sekaligus langsung mengeksekusi aksi nyata (membuat Mindmap / papan terstruktur lengkap Sticky Note + panah penghubung berlabel, mengisi kolom Kanban Task Card + deadline WIB + pembagian `@Nama` anggota, merangkum isi kanvas, serta tombol 1-klik *Lihat di Kanvas* dan *Tempel ke Kanvas*).
-- [x] **Tampilan Toggle `Kanvas | Board` (Kanban 3 Kolom) + Avatar Stack & Indikator Urgensi Deadline (`modules/tasks/components/TaskBoardView.tsx`, `TaskCardNode.tsx`):** Sinkronisasi langsung antara tampilan *Infinite Canvas* dan papan *To Do / Proses / Selesai* (drag-and-drop antar kolom, filter mata kuliah, fokus balik ke posisi kartu di kanvas, dropdown status *inline* di kartu, dan warna urgensi tenggat waktu *Terlewat / < 24 jam / Selesai*) tanpa perubahan skema database.
+- [x] **Upgrade `CORE-05` menjadi Canvas-Native Karsa AI (`modules/ai/`, `app/api/workspaces/[id]/ai/agent/`):** Panel mengambang **Karsa AI** cardless di sisi kanan yang sadar isi papan (Sticky Note, Teks, Task Card, Dokumen, dan daftar anggota) serta tampilan aktif (`Kanvas` vs `Board`), dilengkapi tombol klip (**Paperclip**) untuk unggah file PDF/teks langsung dari kotak chat, mampu mengobrol multi-turn sekaligus langsung mengeksekusi aksi nyata (membuat Mindmap / papan terstruktur lengkap Sticky Note + panah penghubung berlabel, mengisi kolom Kanban Task Card + deadline WIB + pembagian `@Nama` anggota, merangkum isi kanvas, serta tombol 1-klik *Lihat di Kanvas* dan *Tempel ke Kanvas*).
+- [x] **Tampilan Toggle `Kanvas | Board` (Kanban 3 Kolom) + Avatar Stack & Indikator Urgensi Deadline (`modules/tasks/components/TaskBoardView.tsx`, `TaskCardNode.tsx`):** Sinkronisasi langsung antara tampilan *Infinite Canvas* dan papan *To Do / Proses / Selesai* (drag-and-drop antar kolom, filter mata kuliah, fokus balik ke posisi kartu di kanvas, dropdown status *inline* di kartu, mode read-only untuk `viewer`, dan warna urgensi tenggat waktu *Terlewat / < 24 jam / Selesai*).
 
 ---
 
@@ -95,7 +97,8 @@
 
 - [x] **TypeScript Check:** `npx tsc --noEmit` — lulus (`0` error).
 - [x] **Linting:** `npm run lint` — lulus (`0` error, `0` warning).
-- [x] **Production Build:** `npm run build` — lulus penuh (`18/18` halaman & API route Next.js 16 Turbopack terkompilasi bersih).
-- [x] **Audit Arsitektur `AGENTS.md`:** Seluruh 86 file TS/TSX lulus cek batas layer Clean Architecture, DRY, keamanan env/authz, dan aturan UI (`min-h-dvh`).
-- [x] **End-to-End QA:** Seluruh alur utama (*Landing → Auth → Dashboard → Infinite Canvas & Board Kanban → Document Upload → Karsa AI Agent & Task Card → Share Link*) terverifikasi di desktop (`1280×720`) dan mobile (`390×844`).
+- [x] **Production Build:** `npm run build` — lulus penuh (`18/18` halaman & 22 API route Next.js 16 Turbopack terkompilasi bersih).
+- [x] **Audit Arsitektur `AGENTS.md`:** Seluruh 96 file TS/TSX lulus cek batas layer Clean Architecture, 0 warning DRY, keamanan env/authz, dan aturan UI (`min-h-dvh`).
+- [x] **Database Migration Clean Squash:** Seluruh migrasi digabung rapi ke 1 migrasi awal (`prisma/migrations/20261129221632_init_spacekarsa/migration.sql`) mencakup `WorkspaceRole` (`creator | collaborator | viewer`) dan kontrol Share Link.
+- [x] **End-to-End QA:** Seluruh alur utama (*Landing → Auth → Dashboard → Infinite Canvas & Board Kanban → Document Upload → Karsa AI & Task Card → Share Modal & Real-Time Socket.io*) terverifikasi di desktop (`1280×720`) dan mobile (`360px`–`390px`).
 - [x] **Dokumentasi & Video Demo:** [`README.md`](./README.md), [`PRD.md`](./PRD.md), dan [`PROGRESS.md`](./PROGRESS.md) sudah sinkron penuh, dan video demo Full HD tersedia di `demo-spacekarsa.mp4` *(pastikan tidak ikut di-commit ke Git jika tidak ingin menyimpan file video biner di repositori)*.

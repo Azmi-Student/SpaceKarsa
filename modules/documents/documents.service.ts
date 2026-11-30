@@ -8,7 +8,10 @@ import {
 } from "@/lib/document-parser";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import { deleteStoredFile, readStoredFile, saveStoredFile } from "@/lib/storage";
-import { getWorkspaceForUser } from "@/modules/workspaces/workspaces.service";
+import {
+  assertWorkspaceWriteAccess,
+  getWorkspaceForUser,
+} from "@/modules/workspaces/workspaces.service";
 import { MAX_DOCUMENT_BYTES } from "./documents.constants";
 import {
   createDocumentWithChunks,
@@ -93,7 +96,7 @@ export async function uploadWorkspaceDocument(
   file: File,
   fields: UploadDocumentFields,
 ): Promise<DocumentItem> {
-  const workspace = await getWorkspaceForUser(workspaceId, userId);
+  const workspace = await assertWorkspaceWriteAccess(workspaceId, userId);
 
   if (file.size === 0) {
     throw new ValidationError("File kosong dan tidak dapat diunggah.");
@@ -205,7 +208,7 @@ export async function deleteWorkspaceDocument(
   documentId: string,
   userId: string,
 ): Promise<void> {
-  const workspace = await getWorkspaceForUser(workspaceId, userId);
+  const workspace = await assertWorkspaceWriteAccess(workspaceId, userId);
   const document = await findDocumentInWorkspace(
     workspace.id,
     documentIdSchema.parse(documentId),

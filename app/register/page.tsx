@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { sanitizeCallbackUrl } from "@/lib/auth-session";
@@ -6,6 +7,10 @@ import {
   isGoogleOAuthConfigured,
 } from "@/modules/auth/auth.service";
 import { LoginCard } from "@/modules/auth/components/LoginCard";
+
+export const metadata: Metadata = {
+  title: "Daftar",
+};
 
 interface RegisterPageProps {
   searchParams: Promise<{

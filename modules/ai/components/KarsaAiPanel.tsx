@@ -11,7 +11,6 @@ import {
   Paperclip,
   Pin,
   RotateCcw,
-  Sparkles,
   StickyNote,
   Wand2,
   X,
@@ -134,7 +133,7 @@ export function KarsaAiPanel({
         label: "Buatkan board proyek kelompok",
         prompt:
           "Buatkan papan tugas Kanban (3 Task Card di kolom To Do dan Proses) untuk pengerjaan proyek & presentasi tugas kelompok.",
-        icon: Sparkles,
+        icon: ListChecks,
       });
       if (suggestions.length < 3) {
         suggestions.push({
@@ -185,8 +184,8 @@ export function KarsaAiPanel({
             : "Rangkum isi kanvas",
         prompt:
           selectedCount > 0
-            ? "Rangkum catatan yang sedang saya pilih di kanvas menjadi 1 sticky note ringkasan inti dan 1 Task Card tindak lanjut."
-            : "Rangkum seluruh catatan yang ada di kanvas ini menjadi ringkasan terstruktur dan buatkan Task Card langkah berikutnya.",
+            ? "Rangkum catatan yang sedang saya pilih di kanvas menjadi 1 sticky note ringkasan inti saja (tanpa membuat Task Card)."
+            : "Rangkum seluruh catatan yang ada di kanvas ini menjadi ringkasan visual terstruktur dalam bentuk sticky note saja (tanpa membuat Task Card).",
         icon: StickyNote,
       });
     } else {
@@ -194,7 +193,7 @@ export function KarsaAiPanel({
         label: "Mindmap + Task Card sekaligus",
         prompt:
           "Buatkan mindmap persiapan UTS Sistem Operasi sekaligus 1 Task Card jadwal belajar H-3.",
-        icon: Sparkles,
+        icon: GitBranch,
       });
     }
 
@@ -221,27 +220,18 @@ export function KarsaAiPanel({
   return (
     <aside
       role="dialog"
-      aria-label="Karsa AI Agent"
+      aria-label="Karsa AI"
       onPointerDown={(event) => event.stopPropagation()}
       onWheel={(event) => event.stopPropagation()}
       className="animate-modal-in fixed inset-x-2 bottom-2 z-30 flex max-h-[82dvh] flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white/97 shadow-lg backdrop-blur-xs sm:absolute sm:inset-x-auto sm:top-4 sm:right-4 sm:bottom-16 sm:max-h-none sm:w-[376px]"
     >
       {/* Header */}
       <div className="flex items-center justify-between gap-2 border-b border-zinc-200/80 px-4 py-3">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
-            <Wand2 className="h-4 w-4" />
-          </span>
-          <div className="min-w-0">
-            <h2 className="truncate text-sm font-semibold text-zinc-900">
-              Karsa AI Agent
-            </h2>
-            <p className="truncate text-[11px] text-zinc-500">
-              {activeView === "board"
-                ? "Perintah langsung mengisi papan tugas & kanvas"
-                : "Perintah langsung dieksekusi ke kanvas"}
-            </p>
-          </div>
+        <div className="flex min-w-0 items-center gap-2">
+          <Wand2 className="h-4 w-4 shrink-0 text-indigo-600" />
+          <h2 className="truncate text-sm font-semibold text-zinc-900">
+            Karsa AI
+          </h2>
         </div>
 
         <div className="flex shrink-0 items-center gap-1">
@@ -269,62 +259,59 @@ export function KarsaAiPanel({
         </div>
       </div>
 
-      {/* Live Context Strip + Optional Document Pin */}
-      <div className="space-y-2 border-b border-zinc-100 bg-zinc-50/70 px-4 py-2.5">
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-zinc-500 tabular-nums">
-          <span className="font-medium text-zinc-700">Konteks aktif:</span>
-          <span>{noteCount} catatan</span>
-          <span aria-hidden="true">·</span>
-          <span>{documents.length} dokumen</span>
-          {selectedCount > 0 && (
-            <>
-              <span aria-hidden="true">·</span>
-              <span className="font-medium text-indigo-600">
-                {selectedCount} dipilih
-              </span>
-            </>
+      {/* Context Strip (shown only when workspace has notes, docs, or active selection) */}
+      {(noteCount > 0 || documents.length > 0 || selectedCount > 0) && (
+        <div className="space-y-2 border-b border-zinc-100 bg-zinc-50/70 px-4 py-2.5">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-zinc-500 tabular-nums">
+            <span>{noteCount} catatan</span>
+            <span aria-hidden="true">·</span>
+            <span>{documents.length} dokumen</span>
+            {selectedCount > 0 && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="font-medium text-indigo-600">
+                  {selectedCount} dipilih
+                </span>
+              </>
+            )}
+          </div>
+
+          {documents.length > 0 && (
+            <div className="relative">
+              <FileText className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400" />
+              <select
+                aria-label="Fokus dokumen referensi"
+                value={selectedDocId}
+                onChange={(event) => onSelectDocId(event.target.value)}
+                disabled={isRunningAgent}
+                className="h-8 w-full rounded-lg border border-zinc-200 bg-white pr-2.5 pl-8 text-xs text-zinc-700 focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-600/15"
+              >
+                <option value="">Baca seluruh kanvas &amp; dokumen</option>
+                {documents.map((doc) => (
+                  <option key={doc.documentId} value={doc.documentId}>
+                    Fokus: {doc.fileName} (
+                    {doc.docType === "task" ? "Soal" : "Materi"})
+                  </option>
+                ))}
+              </select>
+            </div>
           )}
         </div>
-
-        {documents.length > 0 && (
-          <div className="relative">
-            <FileText className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400" />
-            <select
-              aria-label="Fokus dokumen referensi"
-              value={selectedDocId}
-              onChange={(event) => onSelectDocId(event.target.value)}
-              disabled={isRunningAgent}
-              className="h-8 w-full rounded-lg border border-zinc-200 bg-white pr-2.5 pl-8 text-xs text-zinc-700 focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-600/15"
-            >
-              <option value="">Otomatis baca isi kanvas & dokumen</option>
-              {documents.map((doc) => (
-                <option key={doc.documentId} value={doc.documentId}>
-                  Fokus: {doc.fileName} (
-                  {doc.docType === "task" ? "Soal" : "Materi"})
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
-      </div>
+      )}
 
       {/* Messages Stream */}
-      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3.5">
+      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4">
         {messages.length === 0 ? (
-          <div className="space-y-3 pt-1">
-            <div className="rounded-xl border border-zinc-200/80 bg-zinc-50/80 p-3 text-xs leading-relaxed text-zinc-600">
-              Minta Karsa AI membangun{" "}
-              <span className="font-medium text-zinc-900">
-                mindmap berpanah
-              </span>
-              , memecah soal menjadi{" "}
-              <span className="font-medium text-zinc-900">Task Card</span>,
-              merangkum isi papan, atau menjawab pertanyaan dari dokumenmu.
-            </div>
+          <div className="space-y-4">
+            <p className="text-xs leading-relaxed text-zinc-500">
+              {activeView === "board"
+                ? "Tulis instruksi untuk membuat kartu tugas, memecah soal dari dokumen, atau menyusun checklist kelompok."
+                : "Tulis instruksi untuk membuat mindmap, kartu tugas, rangkuman catatan, atau tanya jawab dari dokumenmu."}
+            </p>
 
-            <div className="space-y-1.5">
-              <p className="text-[11px] font-medium text-zinc-500">
-                Coba aksi cepat
+            <div className="space-y-0.5">
+              <p className="px-2 pb-1 text-[11px] font-medium text-zinc-400">
+                Saran
               </p>
               {quickPrompts.map((item) => {
                 const Icon = item.icon;
@@ -334,11 +321,9 @@ export function KarsaAiPanel({
                     type="button"
                     disabled={isRunningAgent}
                     onClick={() => void submitAgentPrompt(item.prompt)}
-                    className="group flex w-full cursor-pointer items-center gap-2.5 rounded-xl border border-zinc-200 bg-white px-3 py-2 text-left text-xs font-medium text-zinc-700 transition-colors hover:border-indigo-300 hover:bg-indigo-50/40 hover:text-zinc-900 disabled:opacity-50"
+                    className="group flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2 py-2 text-left text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-100/90 hover:text-zinc-900 disabled:opacity-50"
                   >
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-zinc-100 text-zinc-500 transition-colors group-hover:bg-indigo-100 group-hover:text-indigo-600">
-                      <Icon className="h-3.5 w-3.5" />
-                    </span>
+                    <Icon className="h-3.5 w-3.5 shrink-0 text-zinc-400 transition-colors group-hover:text-indigo-600" />
                     <span className="min-w-0 truncate">{item.label}</span>
                   </button>
                 );
@@ -432,7 +417,7 @@ export function KarsaAiPanel({
           <div className="flex justify-start">
             <div className="inline-flex items-center gap-2 rounded-2xl rounded-bl-md border border-zinc-200/80 bg-zinc-50 px-3.5 py-2 text-xs text-zinc-600">
               <Loader2 className="h-3.5 w-3.5 animate-spin text-indigo-600" />
-              <span>Agent sedang menyusun aksi di kanvas...</span>
+              <span>Menyusun di kanvas...</span>
             </div>
           </div>
         )}
@@ -486,16 +471,16 @@ export function KarsaAiPanel({
             disabled={isRunningAgent}
             placeholder={
               activeView === "board"
-                ? "Perintahkan Agent... (misal: buatin board tugas, pecah catatan jadi checklist)"
-                : "Perintahkan Agent... (misal: buat mindmap, pecah soal, rangkum kanvas)"
+                ? "Tulis instruksi... (misal: buatin board tugas, pecah catatan jadi checklist)"
+                : "Tulis instruksi... (misal: buat mindmap, pecah soal, rangkum kanvas)"
             }
-            aria-label="Perintah untuk Karsa AI Agent"
+            aria-label="Perintah untuk Karsa AI"
             className="max-h-28 min-h-[44px] flex-1 resize-none bg-transparent px-1.5 py-1 text-xs leading-relaxed text-zinc-900 placeholder:text-zinc-400 focus:outline-none disabled:opacity-60"
           />
           <button
             type="submit"
             disabled={isRunningAgent || !promptInput.trim()}
-            aria-label="Kirim perintah ke Karsa AI Agent"
+            aria-label="Kirim perintah ke Karsa AI"
             className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-indigo-600 text-white transition-colors hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-zinc-200 disabled:text-zinc-400"
           >
             {isRunningAgent ? (
@@ -505,12 +490,6 @@ export function KarsaAiPanel({
             )}
           </button>
         </div>
-        <p className="mt-1.5 px-1 text-[10px] text-zinc-400">
-          Tekan <span className="font-medium text-zinc-500">Enter</span> untuk
-          eksekusi ·{" "}
-          <span className="font-medium text-zinc-500">Shift+Enter</span> baris
-          baru
-        </p>
       </form>
     </aside>
   );

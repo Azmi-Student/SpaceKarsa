@@ -262,7 +262,7 @@ export function CanvasContextMenu({
       >
         <span className="flex items-center gap-2">
           <Wand2 className="h-3.5 w-3.5" />
-          <span>Buka Karsa AI Agent</span>
+          <span>Buka Karsa AI</span>
         </span>
       </button>
 

@@ -1,8 +1,8 @@
 -- CreateEnum
-CREATE TYPE "WorkspaceRole" AS ENUM ('creator', 'collaborator');
+CREATE TYPE "WorkspaceRole" AS ENUM ('creator', 'collaborator', 'viewer');
 
 -- CreateEnum
-CREATE TYPE "CanvasElementType" AS ENUM ('stroke', 'text', 'sticky', 'connector');
+CREATE TYPE "CanvasElementType" AS ENUM ('stroke', 'text', 'sticky', 'connector', 'document');
 
 -- CreateEnum
 CREATE TYPE "TaskStatus" AS ENUM ('todo', 'in_progress', 'done');
@@ -17,6 +17,7 @@ CREATE TYPE "DocumentType" AS ENUM ('task', 'material');
 CREATE TABLE "users" (
     "id" UUID NOT NULL,
     "email" TEXT,
+    "password_hash" TEXT,
     "name" TEXT NOT NULL,
     "avatar_url" TEXT,
     "is_guest" BOOLEAN NOT NULL DEFAULT false,
@@ -31,6 +32,8 @@ CREATE TABLE "workspaces" (
     "owner_id" UUID NOT NULL,
     "title" TEXT NOT NULL,
     "share_token" TEXT NOT NULL,
+    "link_share_enabled" BOOLEAN NOT NULL DEFAULT true,
+    "link_share_role" "WorkspaceRole" NOT NULL DEFAULT 'collaborator',
     "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMP(3) NOT NULL,
 

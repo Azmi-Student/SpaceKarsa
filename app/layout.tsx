@@ -13,9 +13,12 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "SpaceKarsa — Infinite AI Study Canvas",
+  title: {
+    default: "SpaceKarsa — Study Canvas",
+    template: "%s — SpaceKarsa",
+  },
   description:
-    "Platform kanvas belajar kolaboratif berbasis AI untuk mahasiswa.",
+    "Platform kanvas belajar kolaboratif untuk catatan, tugas kelompok, dan materi kuliah mahasiswa.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
