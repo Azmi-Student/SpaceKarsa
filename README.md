@@ -1,150 +1,151 @@
 # SpaceKarsa — Infinite AI Study Canvas
 
-> **Platform Kanvas Belajar Kolaboratif Berbasis AI untuk Mahasiswa**  
+> **Collaborative AI-Powered Study Canvas for University Students**  
 > STACK 2026 GDGoC ITB — Case 1: *Smarter Campus and Learning*
 
-**Tim:** polindra goes to itb  
-**Anggota:** Muhamad Azmi Agil (Leader), Bintang Julian Hidayat, Romi Setiawan
+**Team:** polindra goes to itb  
+**Members:** Muhamad Azmi Agil (Leader), Bintang Julian Hidayat, Romi Setiawan
 
 ---
 
-## Ringkasan Produk
+## Product Overview
 
-**SpaceKarsa** menyatukan kebebasan papan tulis digital (*infinite study canvas*) dengan manajemen tugas terstruktur (*Actionable Task Card*) dan indeksasi dokumen kuliah dalam satu ruang kerja. Mahasiswa dapat meletakkan materi PDF/teks, menggambar coretan bebas, menulis catatan, lalu menghasilkan kartu tugas beserta checklist sub-task secara otomatis menggunakan Karsa AI.
+**SpaceKarsa** unifies the visual freedom of a digital whiteboard (*infinite study canvas*) with structured task management (*Actionable Task Cards* & a two-way synced Kanban Board) and course document indexing in a single workspace. Students can drop lecture PDFs or notes, sketch freely, map concepts with labeled arrows, and turn materials or instructions into actionable checklists with **Karsa AI**.
 
-Dokumen spesifikasi lengkap tersedia di [`PRD.md`](./PRD.md) (MVP v1.2) dan pelacakan progres detail di [`PROGRESS.md`](./PROGRESS.md).
+Full product specifications are available in [`PRD.md`](./PRD.md) (MVP v1.2) and detailed milestone tracking in [`PROGRESS.md`](./PROGRESS.md).
 
 ---
 
-## Status Fitur
+## Feature Status
 
-### Selesai — Semifinal Early Prototype (30 Nov 2026)
+### Completed — Semifinal Early Prototype (Nov 30, 2026)
 
-| Kode | Fitur | Status | Ringkasan Implementasi |
+| Code | Feature | Status | Implementation Summary |
 | :--- | :--- | :--- | :--- |
-| **AUTH-01** | Google OAuth 2.0 | Selesai | Login 1-klik akun Google (OAuth 2.0 Authorization Code + PKCE + CSRF state) yang otomatis menarik nama, email, dan foto profil Google. |
-| **AUTH-02** | Guest / Demo Mode | Selesai | Masuk instan 1-klik dengan auto-seed kanvas demo siap pakai (*Demo SpaceKarsa — Cloud Computing*), plus autentikasi Email & Password. |
-| **AUTH-03** | Session & Link Redirect | Selesai | Sesi HTTP-only cookie bertanda tangan HMAC-SHA256 + redirect otomatis ke kanvas tujuan setelah login lewat Share Link (`/join/[token]`). |
-| **CORE-01** | Workspace Dashboard | Selesai | Antarmuka **Bilingual (`EN` default · `ID` switchable)**, 9 template kuliah dengan mini-preview SVG (empty state ringkas 4 kartu + *All templates* & strip *Quick-start* dengan *soft fade*), *Live SVG Mini-Preview* kanvas, *auto-fetch* tanpa refresh, sidebar `Recently opened`, cari/urutkan, gabung via link/token, rename, hapus tunggal/massal, dan kontrol bagikan ala Figma/Drive. |
-| **CORE-02** | Responsive Infinite Canvas | Selesai | Kanvas tak terbatas dengan 3 pola kertas kuliah (*Kotak*, *Garis Buku*, *Polos*), pan 2D trackpad & zoom (`20%–300%`, cubit 2 jari / `Ctrl+Scroll`), Select/Marquee, Coret, Stabilo 3 ketebalan, Penghapus (`Semua` / `Coretan Saja` + hapus massal), **27 gaya Panah auto-snap berlabel**, Teks berformat, 3 model Sticky Note (*Klasik*, *Kartu*, *Pil*) + Color Picker bebas, paste clipboard (`Ctrl+V`), ekspor **PNG 2x / PDF / Markdown**, dan mode *Read-Only* (`Viewer`). |
-| **CORE-03** | Smart Document Drop | Selesai (Dasar) | Upload / drag-and-drop / paste PDF, `.txt`, dan `.md` (mode *Materi Kuliah* & *Soal Tugas*) dengan ekstraksi teks per halaman ke `document_chunks`, pratinjau file, serta tombol klip langsung di Karsa AI. |
-| **CORE-05** | Actionable Task Card & Karsa AI | Selesai | **Karsa AI** (*Gemini Interactions API `gemini-3.5-flash-lite`*, Structured JSON Output) sadar isi kanvas & tampilan aktif (*Kanvas* / *Board Kanban 3 Kolom*) untuk membuat mindmap berpanah, merangkum kanvas, dan memecah dokumen/catatan jadi Task Card berdeadline WIB (`+07:00`) + *assignee* `@Nama`; dilengkapi **Board Kanban penuh** (4 Template Board, quick-add per kolom, edit/assign inline, cari/filter/sortir, & menu klik kanan kustom). |
-| **CORE-07** | Real-Time Collaboration (Socket.io) | Selesai (Lokal) | Live cursor berlabel nama, *online presence* Avatar Stack, **live drag kartu & live stroke Pena/Stabilo (~30fps)**, sinkronisasi elemen/Kanban/AI tanpa refresh, auto-resync saat rekoneksi, serta kontrol akses `Editor` vs `Hanya Lihat` + undang email & reset Share Link. |
+| **AUTH-01** | Google OAuth 2.0 | Completed | One-click Google Sign-In (OAuth 2.0 Authorization Code + PKCE + CSRF state) automatically importing user name, email, and profile avatar. |
+| **AUTH-02** | Guest / Demo Mode | Completed | Instant 1-click entry with an auto-seeded sample workspace (*Demo SpaceKarsa — Cloud Computing*), alongside Email & Password authentication. |
+| **AUTH-03** | Session & Link Redirect | Completed | HMAC-SHA256 signed HTTP-only session cookie with automatic redirect to the target canvas after signing in via a Share Link (`/join/[token]`). |
+| **CORE-01** | Workspace Dashboard | Completed | **English-default Bilingual UI (`EN \| ID` switcher)**, 9 study templates with SVG mini-previews (clean 4-card starter empty state + *All templates* & *Quick-start* carousel with soft edge fade), *Live SVG Mini-Previews*, zero-refresh auto-fetch, `Recently opened` sidebar, search/sort, join via link/token, inline rename, single/bulk delete, and Figma/Drive-style sharing controls. |
+| **CORE-02** | Responsive Infinite Canvas | Completed | Infinite canvas with 3 study paper styles (*Engineering Grid*, *Ruled Notebook*, *Plain*), 2D trackpad pan & zoom (`20%–300%`, pinch-to-zoom / `Ctrl+Scroll`), Select/Marquee, Pen, 3-width Highlighter, Smart Eraser (`All` / `Strokes Only` + confirmed clear), **27 auto-snap labeled connector styles**, formatted Text, 3 Sticky Note variants (*Classic*, *Card*, *Pill*) + custom Color Picker, clipboard paste (`Ctrl+V`), **PNG 2x / PDF / Markdown export**, and *View-Only* (`Viewer`) mode. |
+| **CORE-03** | Smart Document Drop | Completed (Core) | Upload, drag-and-drop, or paste PDF, `.txt`, and `.md` files (*Lecture Material* & *Assignment / Task* modes) with per-page text extraction into `document_chunks`, file preview, and direct paperclip attachment inside Karsa AI. |
+| **CORE-05** | Actionable Task Card & Karsa AI | Completed | **Karsa AI** (*Gemini Interactions API `gemini-3.5-flash-lite`*, Structured JSON Output) aware of canvas content & active view (*Canvas* / *3-Column Kanban Board*) to generate linked mindmaps, summarize notes, and break down documents/prompts into Task Cards with WIB (`+07:00`) deadlines & `@Member` assignments; includes a full **Kanban Board** (4 Board Templates, per-column quick-add, inline edit/assign, search/filter/sort, and custom right-click menu). |
+| **CORE-07** | Real-Time Collaboration (Socket.io) | Completed (Local) | Named live cursors, Avatar Stack online presence, **live card dragging & live Pen/Highlighter strokes (~30fps)**, instant Canvas/Board/AI sync without refresh, auto-resync on reconnect, plus `Editor` vs `View only` access controls, email invites, and Share Link reset. |
 
-### Direncanakan — Final Build Session (7–16 Des 2026)
+### Planned — Final Build Session (Dec 7–16, 2026)
 
-| Kode | Fitur | Status | Rencana Implementasi |
+| Code | Feature | Status | Implementation Plan |
 | :--- | :--- | :--- | :--- |
-| **CORE-04** | Karsa AI Smart Input | Tahap Final | Voice Command (Web Speech API STT) & Camera Scan (Tesseract.js OCR) untuk menangkap suara dan foto catatan fisik ke teks mentah. |
-| **CORE-06** | Auto-Resource Placement | Tahap Final | Gemini Text Embeddings disimpan pada `document_chunks.embedding` (`JSONB`) + perhitungan Cosine Similarity di server untuk menempelkan kartu referensi + auto-connector otomatis. |
-| **CORE-07** | Deployment Docker VPS | Tahap Final | Paket Docker & Docker Compose (`Next.js + Socket.io + PostgreSQL + prisma migrate deploy`) untuk deployment stabil di VPS. |
+| **CORE-04** | Karsa AI Smart Input | Final Stage | Voice Command (Web Speech API STT) and Camera Scan (Tesseract.js OCR) to capture spoken instructions and physical notes/whiteboards into raw text. |
+| **CORE-06** | Auto-Resource Placement | Final Stage | Store Gemini Text Embeddings in `document_chunks.embedding` (`JSONB`) and run server-side Cosine Similarity to attach relevant Reference Cards with auto-connectors. |
+| **CORE-07** | Docker VPS Deployment | Final Stage | Production Docker & Docker Compose stack (`Next.js + Socket.io + PostgreSQL + prisma migrate deploy`) for stable VPS deployment. |
 
 ---
 
-## Tech Stack & Arsitektur
+## Tech Stack & Architecture
 
 - **Framework:** Next.js 16 (App Router), React 19, TypeScript 5, Tailwind CSS 4
-- **Database & ORM:** PostgreSQL standar + Prisma ORM 7 (`@prisma/adapter-pg`, `pg`)
-- **Real-Time Engine:** Socket.io (`server/realtime.ts` + `socket.io-client`) dengan otorisasi token HMAC-SHA256
+- **Database & ORM:** Standard PostgreSQL + Prisma ORM 7 (`@prisma/adapter-pg`, `pg`)
+- **Real-Time Engine:** Socket.io (`server/realtime.ts` + `socket.io-client`) with HMAC-SHA256 signed tokens
 - **AI Engine:** Google Gemini Interactions API (`gemini-3.5-flash-lite`, Structured JSON Output)
-- **Document Parsing:** `unpdf` (ekstraksi teks PDF per halaman) + parser teks/markdown
-- **Validasi & Ikon:** Zod 4, Lucide React
+- **Document Parsing:** `unpdf` (per-page PDF text extraction) + plain text/Markdown parser
+- **Validation & Icons:** Zod 4, Lucide React
+- **Internationalization:** Lightweight SSR-safe cookie i18n (`lib/i18n/`, `EN` default · `ID` switchable)
 
-### Struktur Direktori
+### Directory Structure
 
 ```text
-app/            # Next.js App Router (halaman, layout, API route handler tipis)
-modules/        # Modul domain (auth, workspaces, canvas, documents, tasks, ai, realtime)
+app/            # Next.js App Router (pages, layouts, thin API route handlers)
+modules/        # Domain modules (auth, workspaces, canvas, documents, tasks, ai, realtime)
   <domain>/
-    *.schema.ts       # Skema Zod & tipe DTO
-    *.repository.ts   # Query Prisma ORM
-    *.service.ts      # Logika bisnis & otorisasi
-    components/       # Komponen UI khusus domain
-    hooks/            # Client hooks khusus domain
-components/     # Komponen UI reusable & landing page
-lib/            # Utilitas inti (prisma, env, i18n, auth-session, realtime-token, storage, document-parser, ai/gemini)
-server/         # Server Socket.io real-time (realtime.ts)
-scripts/        # Launcher single-command dev (dev.mjs: Next.js + Socket.io)
-prisma/         # Skema database (schema.prisma) & migrasi SQL
+    *.schema.ts       # Zod validation schemas & derived DTO types
+    *.repository.ts   # Prisma ORM queries
+    *.service.ts      # Business logic & authorization guards
+    components/       # Domain-specific UI components
+    hooks/            # Domain-specific client hooks
+components/     # Reusable UI primitives & landing page components
+lib/            # Shared utilities (prisma, env, i18n, auth-session, realtime-token, storage, document-parser, ai/gemini)
+server/         # Socket.io real-time server (realtime.ts)
+scripts/        # Single-command dev launcher (dev.mjs: Next.js + Socket.io)
+prisma/         # Database schema (schema.prisma) & SQL migrations
 ```
 
 ---
 
-## Cara Menjalankan Secara Lokal
+## Running Locally
 
-### Prasyarat
+### Prerequisites
 
-- **Node.js** v20 atau lebih baru
-- **PostgreSQL** v16 atau lebih baru
-- **Gemini API Key** (untuk fitur generate Task Card Karsa AI)
+- **Node.js** v20 or newer
+- **PostgreSQL** v16 or newer
+- **Gemini API Key** (for Karsa AI Agent & Task Card generation)
 
-### Langkah Instalasi
+### Setup Steps
 
-1. **Install dependensi**
+1. **Install dependencies**
 
    ```bash
    npm install
    ```
 
-2. **Konfigurasi environment**
+2. **Configure environment variables**
 
-   Salin `.env.example` menjadi `.env`:
+   Copy `.env.example` to `.env`:
 
    ```bash
    cp .env.example .env
    ```
 
-   Isi variabel penting di `.env`:
+   Fill in the required variables in `.env`:
 
    ```env
    DATABASE_URL="postgresql://postgres:password@localhost:5432/karsaspace"
-   AUTH_SECRET="ganti-dengan-string-acak-minimal-32-karakter"
-   GEMINI_API_KEY="api-key-gemini-anda"
+   AUTH_SECRET="replace-with-a-random-string-at-least-32-chars"
+   GEMINI_API_KEY="your-gemini-api-key"
    GEMINI_MODEL="gemini-3.5-flash-lite"
    UPLOAD_DIR="storage/uploads"
    ```
 
-3. **Jalankan migrasi database & generate Prisma Client**
+3. **Run database migrations & generate Prisma Client**
 
    ```bash
    npm run db:migrate
    npm run db:generate
    ```
 
-4. **Jalankan development server**
+4. **Start the development server**
 
    ```bash
    npm run dev
    ```
 
-   Buka [http://localhost:3000](http://localhost:3000) di browser. Klik **Coba Demo** untuk langsung mencoba alur SpaceKarsa tanpa registrasi.
+   Open [http://localhost:3000](http://localhost:3000) in your browser. Click **Try Demo** to explore SpaceKarsa right away without signing up.
 
 ---
 
-## Perintah Berguna
+## Useful Scripts
 
-| Perintah | Keterangan |
+| Command | Description |
 | :--- | :--- |
-| `npm run dev` | Menjalankan Next.js (`http://localhost:3000`) & server Socket.io (`http://localhost:3001`) sekaligus |
-| `npm run dev:web` | Menjalankan Next.js saja tanpa server real-time |
-| `npm run dev:realtime` | Menjalankan server Socket.io real-time secara terpisah |
-| `npm run build` | Build produksi Next.js |
-| `npm run start` | Menjalankan hasil build produksi Next.js |
-| `npm run start:realtime` | Menjalankan server Socket.io untuk lingkungan produksi |
-| `npm run lint` | Menjalankan pemeriksaan ESLint |
-| `npm run db:migrate` | Menjalankan migrasi Prisma pada database lokal |
-| `npm run db:deploy` | Menerapkan migrasi Prisma untuk lingkungan produksi / Docker VPS |
-| `npm run db:generate` | Menghasilkan ulang Prisma Client (`generated/prisma`) |
-| `npm run db:studio` | Membuka Prisma Studio untuk inspeksi data secara visual |
+| `npm run dev` | Starts Next.js (`http://localhost:3000`) & Socket.io (`http://localhost:3001`) together |
+| `npm run dev:web` | Starts Next.js only (without the real-time server) |
+| `npm run dev:realtime` | Starts the Socket.io real-time server separately |
+| `npm run build` | Builds the Next.js production bundle |
+| `npm run start` | Runs the Next.js production build |
+| `npm run start:realtime` | Runs the Socket.io server in production |
+| `npm run lint` | Runs ESLint across the repository |
+| `npm run db:migrate` | Runs Prisma migrations on the local database |
+| `npm run db:deploy` | Applies Prisma migrations for production / Docker VPS |
+| `npm run db:generate` | Regenerates Prisma Client (`generated/prisma`) |
+| `npm run db:studio` | Opens Prisma Studio for visual database inspection |
 
-Panduan lengkap perintah Prisma & catatan deployment Docker VPS tersedia di [`PRISMA_COMMANDS.md`](./PRISMA_COMMANDS.md).
+Full Prisma command references and Docker VPS deployment notes are available in [`PRISMA_COMMANDS.md`](./PRISMA_COMMANDS.md).
 
 ---
 
-## Transparansi Pihak Ketiga & Penggunaan AI (STACK 2026)
+## Third-Party & AI Transparency (STACK 2026)
 
-Sesuai ketentuan keterbukaan kompetisi STACK 2026 GDGoC ITB:
+In accordance with STACK 2026 GDGoC ITB transparency guidelines:
 
-1. **Library Open-Source:** Next.js, React, Tailwind CSS, Prisma ORM, `pg`, `socket.io`, `socket.io-client`, `zod`, `unpdf`, dan `lucide-react` digunakan sebagaimana tercantum pada [`package.json`](./package.json).
-2. **Layanan AI dalam Aplikasi:** SpaceKarsa menggunakan Google Gemini API (`v1beta/interactions`) untuk mengubah input teks maupun teks hasil ekstraksi dokumen menjadi *Actionable Task Card* terstruktur dalam format JSON.
-3. **Peran AI Coding Assistant:** Selama pengembangan prototipe, tim memanfaatkan AI coding assistant untuk membantu scaffolding arsitektur kode, penulisan skema validasi, refactoring komponen UI, dan debugging. Seluruh keputusan arsitektur, pengujian fungsional, dan integrasi sistem direview dan diverifikasi oleh tim.
+1. **Open-Source Libraries:** Next.js, React, Tailwind CSS, Prisma ORM, `pg`, `socket.io`, `socket.io-client`, `zod`, `unpdf`, and `lucide-react` are used as listed in [`package.json`](./package.json).
+2. **In-App AI Services:** SpaceKarsa uses the Google Gemini API (`v1beta/interactions`) with Structured JSON Output to generate concept mindmaps, canvas summaries, and *Actionable Task Cards* from prompts, notes, and extracted document text.
+3. **AI Coding Assistant Disclosure:** During prototype development, the team used an AI coding assistant to assist with architectural scaffolding, validation schemas, UI refactoring, localization, and debugging. All architectural decisions, functional testing, and system integrations were reviewed and verified by the team.
