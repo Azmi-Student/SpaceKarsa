@@ -22,10 +22,10 @@ Pastikan file `.env` (jangan di-commit ke Git) memiliki `DATABASE_URL`:
 
 ```env
 # PostgreSQL lokal
-DATABASE_URL="postgresql://postgres:password@localhost:5432/karsaspace"
+DATABASE_URL="postgresql://postgres:password@localhost:5432/spacekarsa"
 
 # Contoh jika pakai service "db" di Docker Compose VPS
-# DATABASE_URL="postgresql://postgres:password@db:5432/karsaspace"
+# DATABASE_URL="postgresql://postgres:password@db:5432/spacekarsa"
 ```
 
 ---

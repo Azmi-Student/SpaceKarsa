@@ -10,6 +10,7 @@ import {
   ChevronUp,
   Clock,
   FolderKanban,
+  Globe,
   LayoutGrid,
   Link2,
   Plus,
@@ -643,40 +644,40 @@ export function DashboardShell({
             )}
           </div>
 
-          <div className="space-y-2.5 border-t border-zinc-200/80 pt-3">
-            <div className="flex items-center justify-between px-2">
-              <span className="text-[11px] font-medium text-zinc-400">
-                {t("Language", "Bahasa")}
+          <div className="space-y-2 border-t border-zinc-200/80 pt-3">
+            <div className="flex items-center justify-between px-2 py-0.5">
+              <span className="inline-flex items-center gap-2 text-xs font-medium text-zinc-600">
+                <Globe className="h-3.5 w-3.5 text-zinc-400" />
+                <span>{t("Language", "Bahasa")}</span>
               </span>
               <LanguageSwitcher compact />
             </div>
 
-            <div className="flex items-center justify-between gap-2 rounded-lg px-1.5 py-1">
-              <div className="flex min-w-0 items-center gap-2.5">
-                {user.avatarUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={user.avatarUrl}
-                    alt={user.name}
-                    referrerPolicy="no-referrer"
-                    className="h-8 w-8 shrink-0 rounded-full object-cover ring-1 ring-zinc-200"
-                  />
-                ) : (
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-xs font-medium text-white">
-                    {getUserInitials(user.name)}
-                  </span>
-                )}
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium text-zinc-900">
-                    {user.name}
-                  </p>
-                  <p className="truncate text-xs text-zinc-500">
-                    {user.isGuest ? t("Demo Mode", "Mode Demo") : user.email}
-                  </p>
-                </div>
+            <div className="flex items-center gap-2.5 rounded-lg px-2 py-1.5">
+              {user.avatarUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={user.avatarUrl}
+                  alt={user.name}
+                  referrerPolicy="no-referrer"
+                  className="h-8 w-8 shrink-0 rounded-full object-cover ring-1 ring-zinc-200"
+                />
+              ) : (
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-xs font-medium text-white">
+                  {getUserInitials(user.name)}
+                </span>
+              )}
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-medium text-zinc-900">
+                  {user.name}
+                </p>
+                <p className="truncate text-xs text-zinc-500">
+                  {user.isGuest ? t("Demo Mode", "Mode Demo") : user.email}
+                </p>
               </div>
-              <LogoutButton iconOnly />
             </div>
+
+            <LogoutButton variant="sidebar" />
           </div>
         </div>
       </aside>

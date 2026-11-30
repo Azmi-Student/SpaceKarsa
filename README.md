@@ -98,7 +98,7 @@ prisma/         # Database schema (schema.prisma) & SQL migrations
    Fill in the required variables in `.env`:
 
    ```env
-   DATABASE_URL="postgresql://postgres:password@localhost:5432/karsaspace"
+   DATABASE_URL="postgresql://postgres:password@localhost:5432/spacekarsa"
    AUTH_SECRET="replace-with-a-random-string-at-least-32-chars"
    GEMINI_API_KEY="your-gemini-api-key"
    GEMINI_MODEL="gemini-3.5-flash-lite"
