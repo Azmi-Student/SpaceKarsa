@@ -96,6 +96,13 @@ export function KarsaAiPanel({
   }, []);
 
   useEffect(() => {
+    const el = promptRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 112)}px`;
+  }, [promptInput]);
+
+  useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape" && !isRunningAgent) {
         onClose();
@@ -563,7 +570,7 @@ export function KarsaAiPanel({
           </button>
           <textarea
             ref={promptRef}
-            rows={2}
+            rows={1}
             maxLength={4000}
             spellCheck={false}
             value={promptInput}
@@ -573,16 +580,16 @@ export function KarsaAiPanel({
             placeholder={
               activeView === "board"
                 ? t(
-                    "Type an instruction... (e.g. build a task board, turn notes into checklists)",
-                    "Tulis instruksi... (misal: buatin board tugas, pecah catatan jadi checklist)",
+                    "Ask Karsa AI... (build board, tasks)",
+                    "Tanya Karsa AI... (buat board, tugas)",
                   )
                 : t(
-                    "Type an instruction... (e.g. create a mindmap, break down assignment, summarize canvas)",
-                    "Tulis instruksi... (misal: buat mindmap, pecah soal, rangkum kanvas)",
+                    "Ask Karsa AI... (mindmap, task, summary)",
+                    "Tanya Karsa AI... (mindmap, tugas, rangkuman)",
                   )
             }
             aria-label={t("Prompt for Karsa AI", "Perintah untuk Karsa AI")}
-            className="max-h-28 min-h-[44px] flex-1 resize-none bg-transparent px-1.5 py-1 text-xs leading-relaxed text-zinc-900 placeholder:text-zinc-400 focus:outline-none disabled:opacity-60"
+            className="max-h-28 min-h-[36px] flex-1 resize-none overflow-y-auto bg-transparent px-1.5 py-2 text-xs leading-5 text-zinc-900 placeholder:text-zinc-400 focus:outline-none disabled:opacity-60 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           />
           <button
             type="submit"

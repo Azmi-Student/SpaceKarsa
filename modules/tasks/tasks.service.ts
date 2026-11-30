@@ -36,24 +36,23 @@ const GEMINI_TASK_RESPONSE_SCHEMA: Record<string, unknown> = {
   properties: {
     title: {
       type: "string",
-      description:
-        "Judul singkat dan jelas untuk tugas kuliah (maks 100 karakter).",
+      description: "Short, clear title for the study task (max 100 characters).",
     },
     courseTag: {
       type: ["string", "null"],
       description:
-        "Nama singkat mata kuliah jika disebutkan (misal: Basis Data, Kalkulus, Jaringan Komputer), atau null jika tidak jelas.",
+        "Short course/subject name if mentioned (e.g. Database Systems, Calculus, Computer Networks), or null if unclear.",
     },
     deadlineIso: {
       type: ["string", "null"],
       description:
-        "Tanggal tenggat waktu dalam format ISO 8601 dengan offset WIB +07:00 (contoh: 2026-11-27T23:59:00+07:00) jika disebutkan di teks, atau null jika tidak ada.",
+        "Deadline timestamp in ISO 8601 format with WIB +07:00 offset (e.g. 2026-11-27T23:59:00+07:00) if mentioned in the text, or null otherwise.",
     },
     subtasks: {
       type: "array",
       items: { type: "string" },
       description:
-        "Daftar 2 hingga 7 langkah konkret (checklist sub-task) yang dapat langsung dikerjakan mahasiswa.",
+        "List of 2 to 7 concrete, actionable checklist steps that students can execute immediately.",
     },
   },
   required: ["title", "subtasks"],
@@ -139,19 +138,25 @@ export async function generateWorkspaceTaskCard(
   const trimmedSource = sourceText.slice(0, MAX_AI_INPUT_CHARS);
   const todayWibIso = getCurrentWibIsoString();
 
-  const languageRule =
-    locale === "id"
-      ? "Gunakan bahasa yang sama dengan input pengguna (utamakan Bahasa Indonesia yang natural dan jelas)."
-      : "Write the task card title, courseTag, and subtasks in clear, concise English by default (or match the input language if the input is clearly written in Indonesian).";
+  const isId = locale === "id";
 
   const extracted = await generateStructuredJson({
-    systemInstruction: [
-      "Kamu adalah Karsa AI, asisten belajar mahasiswa di SpaceKarsa.",
-      "Tugasmu adalah membaca instruksi tugas/soal kuliah dan mengubahnya menjadi 1 Actionable Task Card yang rapi, ringkas, dan dapat langsung dikerjakan.",
-      languageRule,
-      "Jangan mengarang deadline jika tidak disebutkan; jika ada keterangan relatif seperti 'besok jam 23.59' atau 'tomorrow 23:59', hitung berdasarkan waktu WIB (+07:00) saat ini dan selalu kembalikan dengan offset +07:00.",
-    ].join(" "),
-    userPrompt: `Waktu saat ini (WIB / Asia/Jakarta): ${todayWibIso}\n${documentContextHeader}Instruksi / Soal:\n${trimmedSource}`,
+    systemInstruction: isId
+      ? [
+          "Kamu adalah Karsa AI, asisten belajar mahasiswa di SpaceKarsa.",
+          "Tugasmu adalah membaca instruksi tugas/soal kuliah dan mengubahnya menjadi 1 Actionable Task Card yang rapi, ringkas, dan dapat langsung dikerjakan.",
+          "Gunakan Bahasa Indonesia yang natural dan jelas (atau Bahasa Inggris jika input ditulis dalam Bahasa Inggris).",
+          "Jangan mengarang deadline jika tidak disebutkan; jika ada keterangan relatif seperti 'besok jam 23.59', hitung berdasarkan waktu WIB (+07:00) saat ini dan selalu kembalikan dengan offset +07:00.",
+        ].join(" ")
+      : [
+          "You are Karsa AI, a university study assistant in SpaceKarsa.",
+          "Your job is to read an assignment prompt or study notes and turn them into 1 clean, concise, immediately actionable Task Card.",
+          "Write the title, courseTag, and subtasks in clear, concise English (or match Indonesian only if the input text is clearly written in Indonesian).",
+          "Never invent a deadline if none is mentioned; if a relative deadline like 'tomorrow at 23:59' is mentioned, compute it from the current WIB (+07:00) time and return ISO 8601 with +07:00 offset.",
+        ].join(" "),
+    userPrompt: isId
+      ? `Waktu saat ini (WIB / Asia/Jakarta): ${todayWibIso}\n${documentContextHeader}Instruksi / Soal:\n${trimmedSource}`
+      : `Current time (WIB / Asia/Jakarta): ${todayWibIso}\n${documentContextHeader}Instructions / Notes:\n${trimmedSource}`,
     responseJsonSchema: GEMINI_TASK_RESPONSE_SCHEMA,
     schema: aiExtractedTaskSchema,
   });
