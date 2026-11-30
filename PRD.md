@@ -100,8 +100,8 @@ SpaceKarsa menggunakan **PostgreSQL standar (tanpa ekstensi eksternal)** yang di
 | Model Prisma (Tabel) | Field Kunci Utama | Fungsi Penyimpanan |
 | :--- | :--- | :--- |
 | `User` (`users`) | `id (UUID)`, `email`, `passwordHash`, `name`, `avatarUrl`, `isGuest`, `createdAt` | Menyimpan identitas pengguna Google OAuth (PKCE), akun Email/Password, maupun sesi Guest/Demo. |
-| `Workspace` (`workspaces`) | `id (UUID)`, `ownerId (FK)`, `title`, `shareToken (@unique)`, `updatedAt` | Menyimpan metadata papan kanvas dan token unik untuk fitur Share Link kolaborasi. |
-| `WorkspaceMember` (`workspace_members`) | `workspaceId (FK)`, `userId (FK)`, `accessRole (creator/collaborator)`, `joinedAt` | Mengatur daftar mahasiswa yang tergabung di satu papan tanpa memerlukan panel Admin. |
+| `Workspace` (`workspaces`) | `id (UUID)`, `ownerId (FK)`, `title`, `shareToken (@unique)`, `linkShareEnabled`, `linkShareRole`, `updatedAt` | Menyimpan metadata papan kanvas, token unik Share Link, serta kebijakan akses tautan kolaborasi. |
+| `WorkspaceMember` (`workspace_members`) | `workspaceId (FK)`, `userId (FK)`, `accessRole (creator/collaborator/viewer)`, `joinedAt` | Mengatur daftar mahasiswa yang tergabung di satu papan beserta izin aksesnya (`Editor` / `Hanya Lihat`) tanpa memerlukan panel Admin. |
 | `CanvasElement` (`canvas_elements`) | `id (UUID)`, `workspaceId (FK)`, `type (stroke/text/sticky/connector/document)`, `posX`, `posY`, `payload (Json)` | Menyimpan posisi dan data elemen visual kanvas secara fleksibel untuk kebutuhan auto-save dan reload. |
 | `TaskCard` (`task_cards`) | `id (UUID)`, `workspaceId (FK)`, `title`, `courseTag`, `subtasks (Json)`, `deadline`, `status`, `sourceType`, `posX`, `posY` | Menyimpan *Actionable Task Card* (manual maupun hasil Karsa AI Agent/voice/OCR/drop) beserta status checklist, penugasan anggota, dan posisi di kanvas. |
 | `Document` (`documents`) | `id (UUID)`, `workspaceId (FK)`, `fileName`, `fileUrl`, `docType (task/material)`, `pageCount` | Mencatat file PDF/gambar yang dijatuhkan lewat *Smart Document Drop* pada ruang kerja. |
