@@ -3,6 +3,7 @@ import type { Prisma, TaskSourceType } from "@/generated/prisma/client";
 import { generateStructuredJson } from "@/lib/ai/gemini";
 import { NotFoundError } from "@/lib/errors";
 import { getCurrentWibIsoString, parseIsoDate } from "@/lib/format";
+import type { Locale } from "@/lib/i18n/types";
 import { getWorkspaceDocumentText } from "@/modules/documents/documents.service";
 import {
   assertWorkspaceWriteAccess,
@@ -116,6 +117,7 @@ export async function generateWorkspaceTaskCard(
   workspaceId: string,
   userId: string,
   input: GenerateTaskCardInput,
+  locale: Locale = "en",
 ): Promise<TaskCardItem> {
   const workspace = await assertWorkspaceWriteAccess(workspaceId, userId);
 
@@ -137,12 +139,17 @@ export async function generateWorkspaceTaskCard(
   const trimmedSource = sourceText.slice(0, MAX_AI_INPUT_CHARS);
   const todayWibIso = getCurrentWibIsoString();
 
+  const languageRule =
+    locale === "id"
+      ? "Gunakan bahasa yang sama dengan input pengguna (utamakan Bahasa Indonesia yang natural dan jelas)."
+      : "Write the task card title, courseTag, and subtasks in clear, concise English by default (or match the input language if the input is clearly written in Indonesian).";
+
   const extracted = await generateStructuredJson({
     systemInstruction: [
       "Kamu adalah Karsa AI, asisten belajar mahasiswa di SpaceKarsa.",
       "Tugasmu adalah membaca instruksi tugas/soal kuliah dan mengubahnya menjadi 1 Actionable Task Card yang rapi, ringkas, dan dapat langsung dikerjakan.",
-      "Gunakan bahasa yang sama dengan input pengguna (utamakan Bahasa Indonesia yang natural dan jelas).",
-      "Jangan mengarang deadline jika tidak disebutkan; jika ada keterangan relatif seperti 'besok jam 23.59' atau 'Jumat depan', hitung berdasarkan waktu WIB (+07:00) saat ini dan selalu kembalikan dengan offset +07:00.",
+      languageRule,
+      "Jangan mengarang deadline jika tidak disebutkan; jika ada keterangan relatif seperti 'besok jam 23.59' atau 'tomorrow 23:59', hitung berdasarkan waktu WIB (+07:00) saat ini dan selalu kembalikan dengan offset +07:00.",
     ].join(" "),
     userPrompt: `Waktu saat ini (WIB / Asia/Jakarta): ${todayWibIso}\n${documentContextHeader}Instruksi / Soal:\n${trimmedSource}`,
     responseJsonSchema: GEMINI_TASK_RESPONSE_SCHEMA,

@@ -23,11 +23,26 @@ export type CanvasBgPattern = (typeof CANVAS_BG_PATTERNS)[number];
 
 export const CANVAS_BG_META: Record<
   CanvasBgPattern,
-  { label: string; nextLabel: string }
+  { label: string; labelId: string; nextLabel: string; nextLabelId: string }
 > = {
-  grid: { label: "Kertas Kotak", nextLabel: "Kertas Garis Buku" },
-  ruled: { label: "Kertas Garis Buku", nextLabel: "Polos" },
-  plain: { label: "Polos", nextLabel: "Kertas Kotak" },
+  grid: {
+    label: "Engineering Grid",
+    labelId: "Kertas Kotak",
+    nextLabel: "Ruled Notebook",
+    nextLabelId: "Kertas Garis Buku",
+  },
+  ruled: {
+    label: "Ruled Notebook",
+    labelId: "Kertas Garis Buku",
+    nextLabel: "Plain Paper",
+    nextLabelId: "Polos",
+  },
+  plain: {
+    label: "Plain Paper",
+    labelId: "Polos",
+    nextLabel: "Engineering Grid",
+    nextLabelId: "Kertas Kotak",
+  },
 };
 
 export function cycleCanvasBgPattern(current: CanvasBgPattern): CanvasBgPattern {
@@ -85,9 +100,9 @@ export const HIGHLIGHTER_WIDTH = 18;
 export const HIGHLIGHTER_OPACITY = 0.36;
 
 export const HIGHLIGHTER_WIDTHS = [
-  { label: "Tipis", value: 12 },
-  { label: "Sedang", value: 18 },
-  { label: "Tebal", value: 28 },
+  { label: "Thin", labelId: "Tipis", value: 12 },
+  { label: "Medium", labelId: "Sedang", value: 18 },
+  { label: "Thick", labelId: "Tebal", value: 28 },
 ] as const;
 
 export const ERASER_MODES = ["all", "strokes"] as const;
@@ -96,31 +111,32 @@ export type EraserMode = (typeof ERASER_MODES)[number];
 export const ERASER_MODE_OPTIONS: Array<{
   id: EraserMode;
   label: string;
+  labelId: string;
 }> = [
-  { id: "all", label: "Semua" },
-  { id: "strokes", label: "Coretan Saja" },
+  { id: "all", label: "All", labelId: "Semua" },
+  { id: "strokes", label: "Strokes Only", labelId: "Coretan Saja" },
 ];
 
 export const HIGHLIGHTER_COLORS = [
-  { id: "yellow", label: "Kuning", hex: "#fde047" },
-  { id: "green", label: "Hijau", hex: "#86efac" },
-  { id: "sky", label: "Biru", hex: "#7dd3fc" },
-  { id: "pink", label: "Merah Muda", hex: "#f9a8d4" },
-  { id: "indigo", label: "Indigo", hex: "#a5b4fc" },
+  { id: "yellow", label: "Yellow", labelId: "Kuning", hex: "#fde047" },
+  { id: "green", label: "Green", labelId: "Hijau", hex: "#86efac" },
+  { id: "sky", label: "Sky Blue", labelId: "Biru", hex: "#7dd3fc" },
+  { id: "pink", label: "Pink", labelId: "Merah Muda", hex: "#f9a8d4" },
+  { id: "indigo", label: "Indigo", labelId: "Indigo", hex: "#a5b4fc" },
 ] as const;
 
 export const INK_COLORS = [
-  { id: "zinc", label: "Hitam", hex: "#18181b" },
-  { id: "indigo", label: "Indigo", hex: "#4f46e5" },
-  { id: "emerald", label: "Hijau", hex: "#059669" },
-  { id: "amber", label: "Oranye", hex: "#d97706" },
-  { id: "red", label: "Merah", hex: "#dc2626" },
+  { id: "zinc", label: "Black", labelId: "Hitam", hex: "#18181b" },
+  { id: "indigo", label: "Indigo", labelId: "Indigo", hex: "#4f46e5" },
+  { id: "emerald", label: "Green", labelId: "Hijau", hex: "#059669" },
+  { id: "amber", label: "Orange", labelId: "Oranye", hex: "#d97706" },
+  { id: "red", label: "Red", labelId: "Merah", hex: "#dc2626" },
 ] as const;
 
 export const STROKE_WIDTHS = [
-  { label: "Tipis", value: 2 },
-  { label: "Sedang", value: 4 },
-  { label: "Tebal", value: 8 },
+  { label: "Thin", labelId: "Tipis", value: 2 },
+  { label: "Medium", labelId: "Sedang", value: 4 },
+  { label: "Thick", labelId: "Tebal", value: 8 },
 ] as const;
 
 export const TEXT_SIZES = [
@@ -146,7 +162,7 @@ export const STICKY_STYLE_MAP: Record<
   }
 > = {
   amber: {
-    label: "Kuning",
+    label: "Yellow",
     bg: "bg-amber-50",
     border: "border-amber-200",
     swatch: "bg-amber-300",
@@ -159,7 +175,7 @@ export const STICKY_STYLE_MAP: Record<
     text: "text-amber-950",
   },
   emerald: {
-    label: "Hijau",
+    label: "Green",
     bg: "bg-emerald-50",
     border: "border-emerald-200",
     swatch: "bg-emerald-300",
@@ -172,7 +188,7 @@ export const STICKY_STYLE_MAP: Record<
     text: "text-emerald-950",
   },
   sky: {
-    label: "Biru",
+    label: "Sky Blue",
     bg: "bg-sky-50",
     border: "border-sky-200",
     swatch: "bg-sky-300",
@@ -185,7 +201,7 @@ export const STICKY_STYLE_MAP: Record<
     text: "text-sky-950",
   },
   rose: {
-    label: "Merah Muda",
+    label: "Pink",
     bg: "bg-rose-50",
     border: "border-rose-200",
     swatch: "bg-rose-300",
@@ -215,38 +231,42 @@ export const STICKY_STYLE_MAP: Record<
 export const STICKY_VARIANT_OPTIONS: Array<{
   id: StickyVariant;
   label: string;
+  labelId: string;
 }> = [
-  { id: "classic", label: "Klasik" },
-  { id: "card", label: "Kartu" },
-  { id: "pill", label: "Pil" },
+  { id: "classic", label: "Classic", labelId: "Klasik" },
+  { id: "card", label: "Card", labelId: "Kartu" },
+  { id: "pill", label: "Pill", labelId: "Pil" },
 ];
 
 export const CONNECTOR_CURVE_OPTIONS: Array<{
   id: ConnectorCurve;
   label: string;
+  labelId: string;
 }> = [
-  { id: "straight", label: "Lurus" },
-  { id: "curved", label: "Lengkung" },
-  { id: "elbow", label: "Siku" },
+  { id: "straight", label: "Straight", labelId: "Lurus" },
+  { id: "curved", label: "Curved", labelId: "Lengkung" },
+  { id: "elbow", label: "Elbow", labelId: "Siku" },
 ];
 
 export const CONNECTOR_LINE_STYLE_OPTIONS: Array<{
   id: ConnectorLineStyle;
   label: string;
+  labelId: string;
 }> = [
-  { id: "solid", label: "Utuh" },
-  { id: "dashed", label: "Putus" },
-  { id: "dotted", label: "Titik" },
+  { id: "solid", label: "Solid", labelId: "Utuh" },
+  { id: "dashed", label: "Dashed", labelId: "Putus" },
+  { id: "dotted", label: "Dotted", labelId: "Titik" },
 ];
 
 export const CONNECTOR_ARROW_HEAD_OPTIONS: Array<{
   id: ConnectorArrowHeads;
   label: string;
+  labelId: string;
   symbol: string;
 }> = [
-  { id: "end", label: "1 Arah", symbol: "→" },
-  { id: "both", label: "2 Arah", symbol: "↔" },
-  { id: "none", label: "Garis", symbol: "—" },
+  { id: "end", label: "One-way", labelId: "1 Arah", symbol: "→" },
+  { id: "both", label: "Two-way", labelId: "2 Arah", symbol: "↔" },
+  { id: "none", label: "Line only", labelId: "Garis", symbol: "—" },
 ];
 
 export function resolveStickyAccentHex(color: StickyColor): string {

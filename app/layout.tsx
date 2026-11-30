@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { Suspense } from "react";
+import { I18nProvider } from "@/lib/i18n/context";
+import { ServerLocaleSync } from "@/lib/i18n/ServerLocaleSync";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -14,20 +17,27 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "SpaceKarsa — Study Canvas",
+    default: "SpaceKarsa — AI Study Canvas",
     template: "%s — SpaceKarsa",
   },
   description:
-    "Platform kanvas belajar kolaboratif untuk catatan, tugas kelompok, dan materi kuliah mahasiswa.",
+    "Collaborative AI study canvas for university students — notes, group tasks, and course materials in one infinite workspace.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
-      lang="id"
+      lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col font-sans">{children}</body>
+      <body className="flex min-h-full flex-col font-sans">
+        <I18nProvider>
+          <Suspense fallback={null}>
+            <ServerLocaleSync />
+          </Suspense>
+          {children}
+        </I18nProvider>
+      </body>
     </html>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
+import { useI18n } from "@/lib/i18n/context";
 import type {
   AgentActionStats,
   AgentHistoryEntry,
@@ -26,6 +27,7 @@ interface AgentApiResponse {
 }
 
 export function useCanvasAgent(workspaceId: string) {
+  const { t } = useI18n();
   const [messages, setMessages] = useState<AgentChatMessage[]>([]);
   const [isRunning, setIsRunning] = useState(false);
   const [error, setError] = useState<{ code?: string; message: string } | null>(
@@ -93,7 +95,11 @@ export function useCanvasAgent(workspaceId: string) {
           setError({
             code: body.error?.code,
             message:
-              body.error?.message ?? "Karsa AI Agent gagal memproses perintah.",
+              body.error?.message ??
+              t(
+                "Karsa AI Agent failed to process your request.",
+                "Karsa AI Agent gagal memproses perintah.",
+              ),
           });
           return null;
         }
@@ -118,14 +124,17 @@ export function useCanvasAgent(workspaceId: string) {
         return result;
       } catch {
         setError({
-          message: "Koneksi bermasalah saat menghubungi Karsa AI Agent.",
+          message: t(
+            "Connection error while reaching Karsa AI Agent.",
+            "Koneksi bermasalah saat menghubungi Karsa AI Agent.",
+          ),
         });
         return null;
       } finally {
         setIsRunning(false);
       }
     },
-    [isRunning, messages, workspaceId],
+    [isRunning, messages, t, workspaceId],
   );
 
   return {

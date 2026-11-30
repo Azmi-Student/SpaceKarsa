@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { sanitizeCallbackUrl } from "@/lib/auth-session";
+import { getServerLocale } from "@/lib/i18n/server";
+import { createTranslator } from "@/lib/i18n/types";
 import {
   getCurrentUser,
   isGoogleOAuthConfigured,
@@ -9,7 +11,7 @@ import {
 import { LoginCard } from "@/modules/auth/components/LoginCard";
 
 export const metadata: Metadata = {
-  title: "Masuk",
+  title: "Sign In",
 };
 
 interface LoginPageProps {
@@ -20,18 +22,29 @@ interface LoginPageProps {
   }>;
 }
 
-const OAUTH_ERROR_MESSAGES: Record<string, string> = {
-  google_not_configured:
-    "Google OAuth belum dikonfigurasi di server (.env AUTH_GOOGLE_ID & AUTH_GOOGLE_SECRET).",
-  google_cancelled: "Login dengan Google dibatalkan.",
-  google_state_mismatch:
-    "Sesi otorisasi Google sudah kedaluwarsa. Silakan coba masuk lagi.",
-  google_failed:
-    "Gagal masuk dengan akun Google. Periksa konfigurasi Redirect URI atau coba lagi.",
-};
-
 async function LoginGate({ searchParams }: LoginPageProps) {
-  const params = await searchParams;
+  const [params, locale] = await Promise.all([searchParams, getServerLocale()]);
+  const t = createTranslator(locale);
+
+  const oauthErrorMessages: Record<string, string> = {
+    google_not_configured: t(
+      "Google OAuth is not configured on the server (.env AUTH_GOOGLE_ID & AUTH_GOOGLE_SECRET).",
+      "Google OAuth belum dikonfigurasi di server (.env AUTH_GOOGLE_ID & AUTH_GOOGLE_SECRET).",
+    ),
+    google_cancelled: t(
+      "Google sign-in was cancelled.",
+      "Login dengan Google dibatalkan.",
+    ),
+    google_state_mismatch: t(
+      "Google authorization session expired. Please try signing in again.",
+      "Sesi otorisasi Google sudah kedaluwarsa. Silakan coba masuk lagi.",
+    ),
+    google_failed: t(
+      "Failed to sign in with Google. Check Redirect URI settings or try again.",
+      "Gagal masuk dengan akun Google. Periksa konfigurasi Redirect URI atau coba lagi.",
+    ),
+  };
+
   const rawCallback = Array.isArray(params.callbackUrl)
     ? params.callbackUrl[0]
     : params.callbackUrl;
@@ -40,7 +53,7 @@ async function LoginGate({ searchParams }: LoginPageProps) {
 
   const callbackUrl = sanitizeCallbackUrl(rawCallback);
   const initialMode = rawMode === "register" ? "register" : "login";
-  const initialError = rawError ? (OAUTH_ERROR_MESSAGES[rawError] ?? null) : null;
+  const initialError = rawError ? (oauthErrorMessages[rawError] ?? null) : null;
 
   const user = await getCurrentUser();
   if (user) {

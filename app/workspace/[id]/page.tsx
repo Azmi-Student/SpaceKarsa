@@ -3,6 +3,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { AppError } from "@/lib/errors";
+import { getServerLocale } from "@/lib/i18n/server";
+import { createTranslator } from "@/lib/i18n/types";
 import { requirePageUser } from "@/modules/auth/auth.service";
 import { listWorkspaceCanvasElements } from "@/modules/canvas/canvas.service";
 import { InfiniteCanvasStage } from "@/modules/canvas/components/InfiniteCanvasStage";
@@ -13,7 +15,7 @@ import {
 } from "@/modules/workspaces/workspaces.service";
 
 export const metadata: Metadata = {
-  title: "Kanvas",
+  title: "Canvas",
 };
 
 interface WorkspacePageProps {
@@ -21,6 +23,8 @@ interface WorkspacePageProps {
 }
 
 async function WorkspaceContent({ params }: WorkspacePageProps) {
+  const locale = await getServerLocale();
+  const t = createTranslator(locale);
   const { id } = await params;
   const user = await requirePageUser(`/workspace/${id}`);
 
@@ -46,7 +50,10 @@ async function WorkspaceContent({ params }: WorkspacePageProps) {
     errorMessage =
       error instanceof AppError
         ? error.message
-        : "Kanvas tidak ditemukan atau kamu tidak memiliki akses.";
+        : t(
+            "Canvas not found or you do not have access.",
+            "Kanvas tidak ditemukan atau kamu tidak memiliki akses.",
+          );
   }
 
   if (
@@ -59,7 +66,7 @@ async function WorkspaceContent({ params }: WorkspacePageProps) {
       <main className="flex min-h-dvh flex-1 flex-col items-center justify-center bg-white px-4 py-16">
         <div className="w-full max-w-md rounded-2xl border border-zinc-200 bg-white p-8 text-center">
           <h1 className="text-lg font-semibold text-zinc-900">
-            Kanvas Tidak Tersedia
+            {t("Canvas Unavailable", "Kanvas Tidak Tersedia")}
           </h1>
           <p className="mt-2 text-sm text-zinc-600">{errorMessage}</p>
           <Link
@@ -67,7 +74,7 @@ async function WorkspaceContent({ params }: WorkspacePageProps) {
             className="mt-6 inline-flex h-10 items-center gap-2 rounded-xl bg-indigo-600 px-5 text-sm font-medium text-white transition-colors hover:bg-indigo-700"
           >
             <ArrowLeft className="h-4 w-4" />
-            <span>Kembali ke Dashboard</span>
+            <span>{t("Back to Dashboard", "Kembali ke Dashboard")}</span>
           </Link>
         </div>
       </main>
@@ -91,7 +98,7 @@ export default function WorkspacePage({ params }: WorkspacePageProps) {
     <Suspense
       fallback={
         <div className="flex h-dvh items-center justify-center bg-zinc-50 text-sm text-zinc-500">
-          Memuat ruang kanvas...
+          Loading canvas workspace...
         </div>
       }
     >

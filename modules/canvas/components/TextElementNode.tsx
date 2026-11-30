@@ -12,6 +12,7 @@ import {
   Underline,
 } from "lucide-react";
 import { useRef, type FocusEvent, type PointerEvent } from "react";
+import { useI18n } from "@/lib/i18n/context";
 import { INK_COLORS, TEXT_SIZES } from "../canvas.constants";
 import type { CanvasElementItem, TextPayload } from "../canvas.schema";
 import { CustomColorSwatch } from "./CustomColorSwatch";
@@ -43,6 +44,7 @@ export function TextElementNode({
   onChangePayload,
   onDelete,
 }: TextElementNodeProps) {
+  const { locale, t } = useI18n();
   const containerRef = useRef<HTMLDivElement | null>(null);
 
   function handleTextareaBlur(event: FocusEvent<HTMLTextAreaElement>) {
@@ -118,39 +120,47 @@ export function TextElementNode({
           onPointerDown={(event) => event.stopPropagation()}
           className="absolute -top-10 left-0 flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-2 py-1 shadow-sm"
         >
-          {INK_COLORS.map((color) => (
-            <button
-              key={color.id}
-              type="button"
-              onClick={() => onChangePayload({ ...payload, color: color.hex })}
-              title={color.label}
-              aria-label={`Ubah warna teks ke ${color.label}`}
-              className={`h-4 w-4 cursor-pointer rounded-full ${
-                payload.color.toLowerCase() === color.hex
-                  ? "ring-2 ring-indigo-600 ring-offset-1"
-                  : ""
-              }`}
-              style={{ backgroundColor: color.hex }}
-            />
-          ))}
+          {INK_COLORS.map((color) => {
+            const colorLabel = locale === "id" ? color.labelId : color.label;
+            return (
+              <button
+                key={color.id}
+                type="button"
+                onClick={() => onChangePayload({ ...payload, color: color.hex })}
+                title={colorLabel}
+                aria-label={t(
+                  `Change text color to ${colorLabel}`,
+                  `Ubah warna teks ke ${colorLabel}`,
+                )}
+                className={`h-4 w-4 cursor-pointer rounded-full ${
+                  payload.color.toLowerCase() === color.hex
+                    ? "ring-2 ring-indigo-600 ring-offset-1"
+                    : ""
+                }`}
+                style={{ backgroundColor: color.hex }}
+              />
+            );
+          })}
           <CustomColorSwatch
             size="sm"
             value={payload.color}
             isActive={
               !INK_COLORS.some((c) => c.hex === payload.color.toLowerCase())
             }
-            label="Pilih warna teks bebas"
+            label={t("Pick custom text color", "Pilih warna teks bebas")}
             onChange={(hex) => onChangePayload({ ...payload, color: hex })}
           />
           <div className="mx-0.5 h-3.5 w-px bg-zinc-200" aria-hidden="true" />
-          <span className="text-[10px] font-medium text-zinc-400">Latar</span>
+          <span className="text-[10px] font-medium text-zinc-400">
+            {t("Fill", "Latar")}
+          </span>
           <button
             type="button"
             onClick={() =>
               onChangePayload({ ...payload, backgroundColor: null })
             }
-            title="Tanpa latar (transparan)"
-            aria-label="Tanpa latar teks"
+            title={t("No fill (transparent)", "Tanpa latar (transparan)")}
+            aria-label={t("No text background", "Tanpa latar teks")}
             className={`flex h-4 w-4 cursor-pointer items-center justify-center rounded-full border border-zinc-300 bg-white text-zinc-400 transition-colors hover:text-zinc-700 ${
               !payload.backgroundColor
                 ? "ring-2 ring-indigo-600 ring-offset-1"
@@ -163,7 +173,7 @@ export function TextElementNode({
             size="sm"
             value={payload.backgroundColor ?? "#fef3c7"}
             isActive={Boolean(payload.backgroundColor)}
-            label="Pilih warna latar teks"
+            label={t("Pick text background color", "Pilih warna latar teks")}
             onChange={(hex) =>
               onChangePayload({ ...payload, backgroundColor: hex })
             }
@@ -175,8 +185,8 @@ export function TextElementNode({
               onClick={() =>
                 onChangePayload({ ...payload, bold: !payload.bold })
               }
-              title="Tebal (Bold)"
-              aria-label="Tebal"
+              title={t("Bold", "Tebal (Bold)")}
+              aria-label={t("Bold", "Tebal")}
               aria-pressed={Boolean(payload.bold)}
               className={`flex h-6 w-6 cursor-pointer items-center justify-center rounded transition-colors ${
                 payload.bold
@@ -191,8 +201,8 @@ export function TextElementNode({
               onClick={() =>
                 onChangePayload({ ...payload, italic: !payload.italic })
               }
-              title="Miring (Italic)"
-              aria-label="Miring"
+              title={t("Italic", "Miring (Italic)")}
+              aria-label={t("Italic", "Miring")}
               aria-pressed={Boolean(payload.italic)}
               className={`flex h-6 w-6 cursor-pointer items-center justify-center rounded transition-colors ${
                 payload.italic
@@ -207,8 +217,8 @@ export function TextElementNode({
               onClick={() =>
                 onChangePayload({ ...payload, underline: !payload.underline })
               }
-              title="Garis bawah (Underline)"
-              aria-label="Garis bawah"
+              title={t("Underline", "Garis bawah (Underline)")}
+              aria-label={t("Underline", "Garis bawah")}
               aria-pressed={Boolean(payload.underline)}
               className={`flex h-6 w-6 cursor-pointer items-center justify-center rounded transition-colors ${
                 payload.underline
@@ -221,8 +231,11 @@ export function TextElementNode({
             <button
               type="button"
               onClick={() => onChangePayload({ ...payload, align: nextAlign })}
-              title="Ubah perataan teks (Kiri / Tengah / Kanan)"
-              aria-label="Ubah perataan teks"
+              title={t(
+                "Cycle text alignment (Left / Center / Right)",
+                "Ubah perataan teks (Kiri / Tengah / Kanan)",
+              )}
+              aria-label={t("Change text alignment", "Ubah perataan teks")}
               className="flex h-6 w-6 cursor-pointer items-center justify-center rounded text-zinc-600 transition-colors hover:bg-zinc-100"
             >
               <AlignIcon className="h-3 w-3" />
@@ -249,8 +262,8 @@ export function TextElementNode({
           <button
             type="button"
             onClick={onDelete}
-            title="Hapus teks"
-            aria-label="Hapus teks"
+            title={t("Delete text", "Hapus teks")}
+            aria-label={t("Delete text", "Hapus teks")}
             className="flex h-6 w-6 cursor-pointer items-center justify-center rounded text-zinc-500 transition-colors hover:bg-red-50 hover:text-red-600"
           >
             <Trash2 className="h-3.5 w-3.5" />
@@ -262,7 +275,7 @@ export function TextElementNode({
       <button
         type="button"
         tabIndex={-1}
-        aria-label="Geser teks"
+        aria-label={t("Drag text", "Geser teks")}
         onPointerDown={(event) => {
           if (isEraser || !isInteractive) return;
           event.stopPropagation();
@@ -287,7 +300,7 @@ export function TextElementNode({
           }}
           className={`invisible col-start-1 row-start-1 whitespace-pre-wrap break-words ${textStyleClasses}`}
         >
-          {(payload.content || "Ketik teks...") + "\u00A0"}
+          {(payload.content || t("Type text...", "Ketik teks...")) + "\u00A0"}
         </span>
         <textarea
           value={payload.content}
@@ -295,7 +308,7 @@ export function TextElementNode({
           spellCheck={false}
           readOnly={!isInteractive || isEraser}
           rows={1}
-          placeholder="Ketik teks..."
+          placeholder={t("Type text...", "Ketik teks...")}
           onChange={(event) =>
             onChangePayload({ ...payload, content: event.target.value })
           }

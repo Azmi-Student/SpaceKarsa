@@ -1,4 +1,5 @@
 import type { TaskStatus } from "@/generated/prisma/client";
+import type { Locale } from "@/lib/i18n/types";
 import type { TaskSubtask } from "./tasks.schema";
 
 export const MAX_TASK_SUBTASKS = 30;
@@ -13,6 +14,7 @@ export const TASK_STATUS_META: Record<
   TaskStatus,
   {
     label: string;
+    labelId: string;
     next: TaskStatus;
     dotClass: string;
     badgeClass: string;
@@ -21,20 +23,23 @@ export const TASK_STATUS_META: Record<
 > = {
   todo: {
     label: "To Do",
+    labelId: "To Do",
     next: "in_progress",
     dotClass: "bg-zinc-400",
     badgeClass: "bg-zinc-100 text-zinc-700 hover:bg-zinc-200",
     columnAccent: "border-zinc-200/90 bg-zinc-50/70",
   },
   in_progress: {
-    label: "Proses",
+    label: "In Progress",
+    labelId: "Proses",
     next: "done",
     dotClass: "bg-amber-500",
     badgeClass: "bg-amber-50 text-amber-700 hover:bg-amber-100",
     columnAccent: "border-amber-200/70 bg-amber-50/30",
   },
   done: {
-    label: "Selesai",
+    label: "Done",
+    labelId: "Selesai",
     next: "todo",
     dotClass: "bg-emerald-500",
     badgeClass: "bg-emerald-50 text-emerald-700 hover:bg-emerald-100",
@@ -42,10 +47,18 @@ export const TASK_STATUS_META: Record<
   },
 };
 
-export function formatTaskDeadline(iso: string): string {
+export function getTaskStatusLabel(
+  status: TaskStatus,
+  locale: Locale = "en",
+): string {
+  const meta = TASK_STATUS_META[status];
+  return locale === "id" ? meta.labelId : meta.label;
+}
+
+export function formatTaskDeadline(iso: string, locale: Locale = "en"): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "";
-  return new Intl.DateTimeFormat("id-ID", {
+  return new Intl.DateTimeFormat(locale === "id" ? "id-ID" : "en-US", {
     day: "numeric",
     month: "short",
     hour: "2-digit",
@@ -56,26 +69,33 @@ export function formatTaskDeadline(iso: string): string {
 export function getDeadlineBadgeMeta(
   iso: string,
   isDone: boolean,
+  locale: Locale = "en",
 ): {
   text: string;
   className: string;
   title: string;
 } {
-  const formatted = formatTaskDeadline(iso);
+  const formatted = formatTaskDeadline(iso, locale);
   if (isDone) {
     return {
       text: formatted,
       className: "bg-emerald-50 text-emerald-700",
-      title: "Tugas selesai",
+      title: locale === "id" ? "Tugas selesai" : "Task completed",
     };
   }
 
   const diffMs = new Date(iso).getTime() - Date.now();
   if (diffMs < 0) {
     return {
-      text: `Terlewat · ${formatted}`,
+      text:
+        locale === "id"
+          ? `Terlewat · ${formatted}`
+          : `Overdue · ${formatted}`,
       className: "bg-red-50 text-red-700 ring-1 ring-red-200/70",
-      title: "Tenggat waktu sudah lewat",
+      title:
+        locale === "id"
+          ? "Tenggat waktu sudah lewat"
+          : "Deadline has passed",
     };
   }
 
@@ -83,14 +103,17 @@ export function getDeadlineBadgeMeta(
     return {
       text: formatted,
       className: "bg-amber-50 text-amber-700 ring-1 ring-amber-200/70",
-      title: "Tenggat kurang dari 24 jam",
+      title:
+        locale === "id"
+          ? "Tenggat kurang dari 24 jam"
+          : "Due in less than 24 hours",
     };
   }
 
   return {
     text: formatted,
     className: "bg-zinc-100 text-zinc-600",
-    title: "Tenggat waktu tugas",
+    title: locale === "id" ? "Tenggat waktu tugas" : "Task deadline",
   };
 }
 

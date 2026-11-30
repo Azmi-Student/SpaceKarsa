@@ -3,6 +3,7 @@
 import { Check, Link2, Lock } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
+import { useI18n } from "@/lib/i18n/context";
 
 interface ShareLinkButtonProps {
   shareToken: string;
@@ -15,16 +16,20 @@ export function ShareLinkButton({
   compact = false,
   disabled = false,
 }: ShareLinkButtonProps) {
+  const { t } = useI18n();
   const [copied, setCopied] = useState(false);
 
   if (disabled) {
     return (
       <span
-        title="Akses Share Link dibatasi oleh pemilik kanvas"
+        title={t(
+          "Share Link access is restricted by the owner",
+          "Akses Share Link dibatasi oleh pemilik kanvas",
+        )}
         className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 text-xs font-medium text-zinc-400"
       >
         <Lock className="h-3.5 w-3.5" />
-        <span>Dibatasi</span>
+        <span>{t("Restricted", "Dibatasi")}</span>
       </span>
     );
   }
@@ -36,7 +41,10 @@ export function ShareLinkButton({
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
-      window.prompt("Salin Share Link kolaborasi:", url);
+      window.prompt(
+        t("Copy collaboration Share Link:", "Salin Share Link kolaborasi:"),
+        url,
+      );
     }
   }
 
@@ -45,7 +53,7 @@ export function ShareLinkButton({
       variant="secondary"
       size="sm"
       onClick={handleCopy}
-      title="Salin Share Link kolaborasi"
+      title={t("Copy collaboration Share Link", "Salin Share Link kolaborasi")}
       className={
         copied
           ? "border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-50"
@@ -57,17 +65,19 @@ export function ShareLinkButton({
       {copied ? (
         <>
           <Check className="h-3.5 w-3.5" />
-          <span>Tersalin</span>
+          <span>{t("Copied", "Tersalin")}</span>
         </>
       ) : (
         <>
           <Link2 className="h-3.5 w-3.5" />
           {compact ? (
-            <span>Share</span>
+            <span>{t("Share", "Bagikan")}</span>
           ) : (
             <>
-              <span className="sm:hidden">Share</span>
-              <span className="hidden sm:inline">Salin Share Link</span>
+              <span className="sm:hidden">{t("Share", "Bagikan")}</span>
+              <span className="hidden sm:inline">
+                {t("Copy Share Link", "Salin Share Link")}
+              </span>
             </>
           )}
         </>

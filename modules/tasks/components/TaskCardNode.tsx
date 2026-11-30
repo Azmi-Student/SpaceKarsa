@@ -13,12 +13,14 @@ import {
 } from "lucide-react";
 import { useState, type FormEvent, type PointerEvent } from "react";
 import type { TaskSourceType } from "@/generated/prisma/client";
+import { useI18n } from "@/lib/i18n/context";
 import type { WorkspaceMemberSummary } from "@/modules/workspaces/workspaces.schema";
 import type { TaskPatchPayload } from "../hooks/useTaskCards";
 import {
   addSubtaskItem,
   assignSubtaskItem,
   getDeadlineBadgeMeta,
+  getTaskStatusLabel,
   MAX_TASK_SUBTASKS,
   removeSubtaskItem,
   renameSubtaskItem,
@@ -40,11 +42,11 @@ interface TaskCardNodeProps {
   onDelete: () => void;
 }
 
-const SOURCE_LABELS: Record<TaskSourceType, string> = {
-  manual: "Manual",
-  drop: "Karsa AI · Dokumen",
-  voice: "Karsa AI · Suara",
-  ocr: "Karsa AI · Kamera",
+const SOURCE_LABELS: Record<TaskSourceType, { en: string; id: string }> = {
+  manual: { en: "Manual", id: "Manual" },
+  drop: { en: "Karsa AI · Document", id: "Karsa AI · Dokumen" },
+  voice: { en: "Karsa AI · Voice", id: "Karsa AI · Suara" },
+  ocr: { en: "Karsa AI · Camera", id: "Karsa AI · Kamera" },
 };
 
 export function TaskCardNode({
@@ -57,6 +59,7 @@ export function TaskCardNode({
   onUpdate,
   onDelete,
 }: TaskCardNodeProps) {
+  const { locale, t } = useI18n();
   const [newSubtaskText, setNewSubtaskText] = useState("");
   const [editingSubtaskId, setEditingSubtaskId] = useState<string | null>(null);
   const [assigningSubtaskId, setAssigningSubtaskId] = useState<string | null>(
@@ -82,7 +85,7 @@ export function TaskCardNode({
   const statusMeta = TASK_STATUS_META[taskCard.status];
   const isDone = taskCard.status === "done";
   const deadlineMeta = taskCard.deadline
-    ? getDeadlineBadgeMeta(taskCard.deadline, isDone)
+    ? getDeadlineBadgeMeta(taskCard.deadline, isDone, locale)
     : null;
 
   function openMetaEditor() {
@@ -200,7 +203,7 @@ export function TaskCardNode({
               maxLength={160}
               value={draftTitle}
               onChange={(event) => setDraftTitle(event.target.value)}
-              placeholder="Judul tugas..."
+              placeholder={t("Task title...", "Judul tugas...")}
               className="h-8 w-full rounded-lg border border-indigo-500 bg-white px-2.5 text-sm font-medium text-zinc-900 focus:outline-none focus:ring-2 focus:ring-indigo-600/15"
             />
             <div className="grid grid-cols-2 gap-1.5">
@@ -209,7 +212,7 @@ export function TaskCardNode({
                 maxLength={60}
                 value={draftCourseTag}
                 onChange={(event) => setDraftCourseTag(event.target.value)}
-                placeholder="Mata kuliah"
+                placeholder={t("Course", "Mata kuliah")}
                 className="h-8 rounded-lg border border-zinc-200 bg-zinc-50 px-2 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-indigo-500 focus:bg-white focus:outline-none"
               />
               <input
@@ -225,13 +228,13 @@ export function TaskCardNode({
                 onClick={() => setIsEditingMeta(false)}
                 className="h-7 cursor-pointer rounded-md px-2.5 text-xs font-medium text-zinc-600 hover:bg-zinc-100"
               >
-                Batal
+                {t("Cancel", "Batal")}
               </button>
               <button
                 type="submit"
                 className="h-7 cursor-pointer rounded-md bg-indigo-600 px-2.5 text-xs font-medium text-white hover:bg-indigo-700"
               >
-                Simpan
+                {t("Save", "Simpan")}
               </button>
             </div>
           </form>
@@ -250,19 +253,19 @@ export function TaskCardNode({
                   onPointerDown={(event) => event.stopPropagation()}
                   onClick={() => setIsStatusMenuOpen((prev) => !prev)}
                   disabled={!isInteractive}
-                  title="Ubah status tugas"
+                  title={t("Change task status", "Ubah status tugas")}
                   aria-expanded={isStatusMenuOpen}
                   className={`inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors disabled:cursor-default ${statusMeta.badgeClass}`}
                 >
                   <span className={`h-1.5 w-1.5 rounded-full ${statusMeta.dotClass}`} />
-                  <span>{statusMeta.label}</span>
+                  <span>{getTaskStatusLabel(taskCard.status, locale)}</span>
                   {isInteractive && <ChevronDown className="h-3 w-3 opacity-65" />}
                 </button>
 
                 {isStatusMenuOpen && isInteractive && (
                   <div
                     onPointerDown={(event) => event.stopPropagation()}
-                    className="animate-modal-in absolute top-7 left-0 z-30 w-32 rounded-lg border border-zinc-200 bg-white p-1 shadow-md"
+                    className="animate-modal-in absolute top-7 left-0 z-30 w-36 rounded-lg border border-zinc-200 bg-white p-1 shadow-md"
                   >
                     {TASK_STATUS_ORDER.map((statusOption) => {
                       const optMeta = TASK_STATUS_META[statusOption];
@@ -286,7 +289,7 @@ export function TaskCardNode({
                           <span
                             className={`h-2 w-2 rounded-full ${optMeta.dotClass}`}
                           />
-                          <span>{optMeta.label}</span>
+                          <span>{getTaskStatusLabel(statusOption, locale)}</span>
                         </button>
                       );
                     })}
@@ -310,7 +313,11 @@ export function TaskCardNode({
               onDoubleClick={() => {
                 if (isInteractive) openMetaEditor();
               }}
-              title={isInteractive ? "Klik ganda untuk edit judul" : undefined}
+              title={
+                isInteractive
+                  ? t("Double-click to edit title", "Klik ganda untuk edit judul")
+                  : undefined
+              }
               className={`mt-2.5 text-sm leading-snug font-semibold ${
                 isDone ? "text-zinc-400 line-through" : "text-zinc-900"
               }`}
@@ -324,7 +331,7 @@ export function TaskCardNode({
         {totalCount > 0 && (
           <div className="mt-3 space-y-1">
             <div className="flex items-center justify-between text-[11px] tabular-nums text-zinc-500">
-              <span>Progres checklist</span>
+              <span>{t("Checklist progress", "Progres checklist")}</span>
               <span>
                 {completedCount}/{totalCount}
               </span>
@@ -346,7 +353,9 @@ export function TaskCardNode({
           className="mt-3.5 space-y-2 border-t border-zinc-100 pt-3"
         >
           {taskCard.subtasks.length === 0 ? (
-            <li className="text-xs text-zinc-400">Belum ada sub-task.</li>
+            <li className="text-xs text-zinc-400">
+              {t("No subtasks yet.", "Belum ada sub-task.")}
+            </li>
           ) : (
             taskCard.subtasks.map((subtask) => {
               const isEditingThis = editingSubtaskId === subtask.id;
@@ -380,7 +389,7 @@ export function TaskCardNode({
                               setDraftSubtaskText("");
                             }
                           }}
-                          aria-label="Edit teks sub-task"
+                          aria-label={t("Edit subtask text", "Edit teks sub-task")}
                           className="h-7 min-w-0 flex-1 rounded-md border border-indigo-500 bg-white px-2 text-xs text-zinc-900 focus:outline-none focus:ring-2 focus:ring-indigo-600/15"
                         />
                       </form>
@@ -393,8 +402,14 @@ export function TaskCardNode({
                             onClick={() => handleToggleSubtask(subtask.id)}
                             aria-label={
                               subtask.done
-                                ? "Tandai sub-task belum selesai"
-                                : "Tandai sub-task selesai"
+                                ? t(
+                                    "Mark subtask as incomplete",
+                                    "Tandai sub-task belum selesai",
+                                  )
+                                : t(
+                                    "Mark subtask as done",
+                                    "Tandai sub-task selesai",
+                                  )
                             }
                             className={`mt-0.5 flex h-4 w-4 shrink-0 cursor-pointer items-center justify-center rounded border transition-colors disabled:cursor-default ${
                               subtask.done
@@ -417,7 +432,10 @@ export function TaskCardNode({
                               }}
                               title={
                                 isInteractive
-                                  ? "Klik untuk centang, klik ganda untuk edit"
+                                  ? t(
+                                      "Click to check, double-click to edit",
+                                      "Klik untuk centang, klik ganda untuk edit",
+                                    )
                                   : undefined
                               }
                               className={`block leading-relaxed break-words ${
@@ -440,7 +458,10 @@ export function TaskCardNode({
                                     prev === subtask.id ? null : subtask.id,
                                   )
                                 }
-                                title="Ubah penanggung jawab"
+                                title={t(
+                                  "Change assignee",
+                                  "Ubah penanggung jawab",
+                                )}
                                 className="mt-1 inline-flex max-w-[160px] cursor-pointer items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-medium text-indigo-700 transition-colors hover:bg-indigo-100 disabled:cursor-default"
                               >
                                 <span className="truncate">
@@ -467,8 +488,14 @@ export function TaskCardNode({
                                     prev === subtask.id ? null : subtask.id,
                                   )
                                 }
-                                aria-label="Pilih penanggung jawab"
-                                title="Pilih penanggung jawab"
+                                aria-label={t(
+                                  "Assign member",
+                                  "Pilih penanggung jawab",
+                                )}
+                                title={t(
+                                  "Assign member",
+                                  "Pilih penanggung jawab",
+                                )}
                                 className={`flex h-4 w-4 cursor-pointer items-center justify-center rounded ${
                                   subtask.assigneeName || isAssigningThis
                                     ? "text-indigo-600"
@@ -481,8 +508,8 @@ export function TaskCardNode({
                             <button
                               type="button"
                               onClick={() => startEditSubtask(subtask)}
-                              aria-label="Edit sub-task"
-                              title="Edit sub-task"
+                              aria-label={t("Edit subtask", "Edit sub-task")}
+                              title={t("Edit subtask", "Edit sub-task")}
                               className="flex h-4 w-4 cursor-pointer items-center justify-center rounded text-zinc-400 hover:text-indigo-600"
                             >
                               <Pencil className="h-2.5 w-2.5" />
@@ -490,8 +517,8 @@ export function TaskCardNode({
                             <button
                               type="button"
                               onClick={() => handleRemoveSubtask(subtask.id)}
-                              aria-label="Hapus sub-task"
-                              title="Hapus sub-task"
+                              aria-label={t("Delete subtask", "Hapus sub-task")}
+                              title={t("Delete subtask", "Hapus sub-task")}
                               className="flex h-4 w-4 cursor-pointer items-center justify-center rounded text-zinc-400 hover:text-red-600"
                             >
                               <X className="h-3 w-3" />
@@ -533,7 +560,7 @@ export function TaskCardNode({
                           onClick={() => handleAssignSubtask(subtask.id, null)}
                           className="cursor-pointer rounded-md px-1.5 py-0.5 text-[10px] font-medium text-zinc-500 hover:bg-zinc-200/70 hover:text-zinc-800"
                         >
-                          Hapus PJ
+                          {t("Unassign", "Hapus PJ")}
                         </button>
                       )}
                     </div>
@@ -556,13 +583,13 @@ export function TaskCardNode({
               maxLength={300}
               value={newSubtaskText}
               onChange={(event) => setNewSubtaskText(event.target.value)}
-              placeholder="Tambah sub-task..."
+              placeholder={t("Add subtask...", "Tambah sub-task...")}
               className="h-8 min-w-0 flex-1 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-indigo-600 focus:bg-white focus:outline-none"
             />
             <button
               type="submit"
               disabled={!newSubtaskText.trim()}
-              aria-label="Tambah sub-task"
+              aria-label={t("Add subtask", "Tambah sub-task")}
               className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-zinc-900 text-white transition-colors hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-40"
             >
               <Plus className="h-3.5 w-3.5" />
@@ -576,7 +603,7 @@ export function TaskCardNode({
           className="mt-3.5 flex items-center justify-between border-t border-zinc-100 pt-2.5"
         >
           <span className="text-[11px] text-zinc-400">
-            {SOURCE_LABELS[taskCard.sourceType]}
+            {SOURCE_LABELS[taskCard.sourceType][locale]}
           </span>
 
           {isInteractive && (
@@ -585,8 +612,11 @@ export function TaskCardNode({
                 <button
                   type="button"
                   onClick={openMetaEditor}
-                  title="Edit judul, mata kuliah, & deadline"
-                  aria-label="Edit detail tugas"
+                  title={t(
+                    "Edit title, course, & deadline",
+                    "Edit judul, mata kuliah, & deadline",
+                  )}
+                  aria-label={t("Edit task details", "Edit detail tugas")}
                   className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-700"
                 >
                   <Pencil className="h-3.5 w-3.5" />
@@ -600,22 +630,22 @@ export function TaskCardNode({
                     onClick={onDelete}
                     className="h-7 cursor-pointer rounded-md bg-red-600 px-2 text-[11px] font-medium text-white hover:bg-red-700"
                   >
-                    Hapus
+                    {t("Delete", "Hapus")}
                   </button>
                   <button
                     type="button"
                     onClick={() => setConfirmingDelete(false)}
                     className="h-7 cursor-pointer rounded-md px-2 text-[11px] font-medium text-zinc-600 hover:bg-zinc-100"
                   >
-                    Batal
+                    {t("Cancel", "Batal")}
                   </button>
                 </div>
               ) : (
                 <button
                   type="button"
                   onClick={() => setConfirmingDelete(true)}
-                  title="Hapus kartu tugas"
-                  aria-label="Hapus kartu tugas"
+                  title={t("Delete task card", "Hapus kartu tugas")}
+                  aria-label={t("Delete task card", "Hapus kartu tugas")}
                   className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-zinc-400 transition-colors hover:bg-red-50 hover:text-red-600"
                 >
                   <Trash2 className="h-3.5 w-3.5" />

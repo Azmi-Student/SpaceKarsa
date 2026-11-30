@@ -14,7 +14,7 @@ export function CustomColorSwatch({
   value,
   isActive,
   size = "md",
-  label = "Pilih warna bebas",
+  label = "Pick custom color",
   onChange,
 }: CustomColorSwatchProps) {
   const safeHex = /^#[0-9a-fA-F]{6}$/.test(value) ? value : "#4f46e5";

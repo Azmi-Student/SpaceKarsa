@@ -2,6 +2,7 @@
 
 import { GripHorizontal, Trash2 } from "lucide-react";
 import { useRef, type PointerEvent } from "react";
+import { useI18n } from "@/lib/i18n/context";
 import {
   DEFAULT_STICKY_HEIGHT,
   isStickyPresetColor,
@@ -48,6 +49,7 @@ export function StickyNoteNode({
   onChangePayload,
   onDelete,
 }: StickyNoteNodeProps) {
+  const { locale, t } = useI18n();
   const variant: StickyVariant = payload.variant ?? "classic";
   const visual = resolveStickyVisualStyle(payload.color);
   const accentHex = resolveStickyAccentHex(payload.color);
@@ -167,7 +169,10 @@ export function StickyNoteNode({
                 onChangePayload({ ...payload, color: colorKey })
               }
               title={STICKY_STYLE_MAP[colorKey].label}
-              aria-label={`Ubah warna ke ${STICKY_STYLE_MAP[colorKey].label}`}
+              aria-label={t(
+                `Change color to ${STICKY_STYLE_MAP[colorKey].label}`,
+                `Ubah warna ke ${STICKY_STYLE_MAP[colorKey].label}`,
+              )}
               className={`h-4 w-4 cursor-pointer rounded-full border border-black/10 ${STICKY_STYLE_MAP[colorKey].swatch} ${
                 payload.color === colorKey ? "ring-2 ring-indigo-600 ring-offset-1" : ""
               }`}
@@ -177,13 +182,13 @@ export function StickyNoteNode({
             size="sm"
             value={visual.pickerHex}
             isActive={!isStickyPresetColor(payload.color)}
-            label="Pilih warna sticky bebas"
+            label={t("Pick custom sticky color", "Pilih warna sticky bebas")}
             onChange={(hex) => onChangePayload({ ...payload, color: hex })}
           />
           <div className="mx-0.5 h-3.5 w-px bg-zinc-200" aria-hidden="true" />
           <div
             role="group"
-            aria-label="Model sticky note"
+            aria-label={t("Sticky note style", "Model sticky note")}
             className="flex items-center rounded-md bg-zinc-100 p-0.5"
           >
             {STICKY_VARIANT_OPTIONS.map((opt) => (
@@ -197,7 +202,7 @@ export function StickyNoteNode({
                     : "text-zinc-500 hover:text-zinc-800"
                 }`}
               >
-                {opt.label}
+                {locale === "id" ? opt.labelId : opt.label}
               </button>
             ))}
           </div>
@@ -205,8 +210,8 @@ export function StickyNoteNode({
           <button
             type="button"
             onClick={onDelete}
-            title="Hapus sticky note"
-            aria-label="Hapus sticky note"
+            title={t("Delete sticky note", "Hapus sticky note")}
+            aria-label={t("Delete sticky note", "Hapus sticky note")}
             className="flex h-6 w-6 cursor-pointer items-center justify-center rounded text-zinc-500 transition-colors hover:bg-red-50 hover:text-red-600"
           >
             <Trash2 className="h-3.5 w-3.5" />
@@ -235,7 +240,7 @@ export function StickyNoteNode({
         autoFocus={autoFocus}
         spellCheck={false}
         readOnly={!isInteractive || isEraser}
-        placeholder="Tulis catatan..."
+        placeholder={t("Write a note...", "Tulis catatan...")}
         onChange={(event) =>
           onChangePayload({ ...payload, content: event.target.value })
         }
@@ -250,7 +255,7 @@ export function StickyNoteNode({
         <button
           type="button"
           tabIndex={-1}
-          aria-label="Ubah ukuran sticky note"
+          aria-label={t("Resize sticky note", "Ubah ukuran sticky note")}
           title="Seret untuk ubah ukuran"
           onPointerDown={handleResizePointerDown}
           onPointerMove={handleResizePointerMove}

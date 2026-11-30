@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { generateStructuredJson } from "@/lib/ai/gemini";
 import { getCurrentWibIsoString, parseIsoDate } from "@/lib/format";
+import type { Locale } from "@/lib/i18n/types";
 import {
   DEFAULT_STICKY_HEIGHT,
   INK_COLORS,
@@ -39,7 +40,7 @@ const ALLOWED_CONNECTOR_HEXES: Set<string> = new Set(
 );
 
 const DOC_REFERENCE_PATTERN =
-  /\b(dokumen|pdf|modul|materi|slide|file|soal|bab|halaman|referensi|ringkas|rangkum)\b/i;
+  /\b(dokumen|document|doc|pdf|modul|module|materi|material|lecture|slide|file|soal|assignment|bab|chapter|halaman|page|referensi|reference|ringkas|rangkum|summarize|summary)\b/i;
 
 const GEMINI_AGENT_RESPONSE_SCHEMA: Record<string, unknown> = {
   type: "object",
@@ -565,6 +566,7 @@ export async function runWorkspaceCanvasAgent(
   workspaceId: string,
   userId: string,
   input: RunCanvasAgentInput,
+  locale: Locale = "en",
 ): Promise<RunCanvasAgentResult> {
   const workspace = await assertWorkspaceWriteAccess(workspaceId, userId);
 
@@ -625,18 +627,23 @@ export async function runWorkspaceCanvasAgent(
       ? "Board (Papan Tugas Kanban 3 Kolom: To Do, Proses, Selesai)"
       : "Kanvas (Infinite Visual Study Canvas)";
 
+  const languageInstruction =
+    locale === "id"
+      ? "7) Utamakan Bahasa Indonesia yang natural, padat, bebas basa-basi (kecuali jika pengguna secara eksplisit menulis perintah dalam Bahasa Inggris, ikuti bahasa pengguna), dan pastikan konten setiap kartu mudah dipindai."
+      : "7) Respond and write all generated sticky notes, headings, arrow labels, and task cards in clear, natural, concise English by default (unless the user explicitly writes their prompt in Indonesian, in which case match the user's language). Keep every card scannable and free of fluff.";
+
   const plan = await generateStructuredJson({
     systemInstruction: [
-      "Kamu adalah Karsa AI Agent, asisten belajar spasial & manajemen tugas di aplikasi SpaceKarsa untuk mahasiswa Indonesia.",
-      "Ruang kerja SpaceKarsa punya 2 tampilan yang saling sinkron: (A) Kanvas (Sticky Note, Teks, Panah berlabel, dan Task Card) dan (B) Board Kanban 3 kolom (To Do, Proses, Selesai) yang menampilkan seluruh Task Card.",
+      "Kamu adalah Karsa AI Agent, asisten belajar spasial & manajemen tugas di aplikasi SpaceKarsa untuk mahasiswa.",
+      "Ruang kerja SpaceKarsa punya 2 tampilan yang saling sinkron: (A) Kanvas (Sticky Note, Teks, Panah berlabel, dan Task Card) dan (B) Board Kanban 3 kolom (To Do, In Progress / Proses, Done / Selesai) yang menampilkan seluruh Task Card.",
       "Panduan memilih aksi secara cerdas:",
-      "1) SANGAT PENTING — Jika Tampilan Aktif Pengguna adalah 'Board' ATAU pengguna meminta 'buatin board / papan tugas / kanban / kartu tugas / to-do list': WAJIB prioritaskan mengisi array taskCards (buat 2-4 Actionable Task Card yang langsung muncul di kolom To Do / Proses / Selesai berdasarkan judul kanvas, catatan kanvas, atau topik yang diminta) dan biarkan notes=[] serta connectors=[] kecuali pengguna secara eksplisit meminta membuat mindmap atau sticky note di kanvas!",
+      "1) SANGAT PENTING — Jika Tampilan Aktif Pengguna adalah 'Board' ATAU pengguna meminta 'buatin board / build board / papan tugas / kanban / task card / to-do list': WAJIB prioritaskan mengisi array taskCards (buat 2-4 Actionable Task Card yang langsung muncul di kolom To Do / In Progress / Done berdasarkan judul kanvas, catatan kanvas, atau topik yang diminta) dan biarkan notes=[] serta connectors=[] kecuali pengguna secara eksplisit meminta membuat mindmap atau sticky note di kanvas!",
       "2) Jika Tampilan Aktif Pengguna adalah 'Kanvas' dan pengguna meminta mindmap, peta konsep, bagan alur, atau rangkuman/ringkasan visual -> isi heading (opsional), 1-6 notes yang ringkas & informatif, dan connectors (jika relevan) antar tempId dengan label 1-3 kata yang bermakna. Gunakan layout 'radial' untuk mindmap (1 note role='center', sisanya role='branch'), 'flow' untuk langkah berurutan, 'columns' untuk kategori/perbandingan, 'stack' untuk 1-2 ringkasan. WAJIB biarkan taskCards=[] kecuali pengguna secara eksplisit meminta dibuatkan task card, checklist tugas, atau papan tugas/board!",
       "3) Jika pengguna meminta keduanya sekaligus (misal: mindmap materi sekaligus task card), eksekusi keduanya sekaligus!",
       "4) Jika pengguna hanya bertanya konsep atau isi dokumen tanpa meminta membuat objek -> biarkan notes=[], connectors=[], taskCards=[] dan jawab langsung dengan ringkas, akurat, serta berlandaskan konteks dokumen/catatan workspace pada field reply.",
-      "5) Jangan mengarang deadline jika tidak disebutkan; jika ada keterangan relatif seperti 'besok jam 23.59', hitung berdasarkan waktu WIB (+07:00) saat ini dan kembalikan format ISO 8601 dengan offset +07:00.",
+      "5) Jangan mengarang deadline jika tidak disebutkan; jika ada keterangan relatif seperti 'besok jam 23.59' atau 'tomorrow 23:59', hitung berdasarkan waktu WIB (+07:00) saat ini dan kembalikan format ISO 8601 dengan offset +07:00.",
       "6) Jika pengguna meminta pembagian peran dan ada anggota di daftar workspace, isi assigneeName persis sesuai nama anggota workspace; jika tidak diminta atau anggota hanya 1, isi null.",
-      "7) Gunakan Bahasa Indonesia yang natural, padat, bebas basa-basi, dan pastikan konten setiap kartu mudah dipindai.",
+      languageInstruction,
     ].join(" "),
     userPrompt: `Waktu saat ini (WIB / Asia/Jakarta): ${todayWibIso}\nTampilan Aktif Pengguna: ${activeViewLabel}\n\nKonteks Ruang Kerja Saat Ini:\n${boardSnapshot}${documentContextBlock}${historyBlock}\n\nPerintah Mahasiswa:\n${input.prompt}`,
     responseJsonSchema: GEMINI_AGENT_RESPONSE_SCHEMA,

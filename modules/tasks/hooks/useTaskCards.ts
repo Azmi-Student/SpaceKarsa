@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from "react";
 import type { TaskSourceType, TaskStatus } from "@/generated/prisma/client";
+import { useI18n } from "@/lib/i18n/context";
 import type { SaveStatus } from "@/modules/canvas/hooks/useCanvasPersistence";
 import type { TaskCardItem, TaskSubtask } from "../tasks.schema";
 
@@ -30,6 +31,7 @@ export function useTaskCards(
   workspaceId: string,
   initialTaskCards: TaskCardItem[],
 ) {
+  const { t } = useI18n();
   const [taskCards, setTaskCards] = useState<TaskCardItem[]>(initialTaskCards);
   const [isGenerating, setIsGenerating] = useState(false);
   const [generatingDocId, setGeneratingDocId] = useState<string | null>(null);
@@ -69,7 +71,9 @@ export function useTaskCards(
         if (!response.ok || !body.ok || !body.data?.taskCard) {
           setTaskError({
             code: body.error?.code,
-            message: body.error?.message ?? "Gagal membuat kartu tugas.",
+            message:
+              body.error?.message ??
+              t("Failed to create task card.", "Gagal membuat kartu tugas."),
           });
           return null;
         }
@@ -79,14 +83,17 @@ export function useTaskCards(
         return created;
       } catch {
         setTaskError({
-          message: "Koneksi bermasalah saat membuat kartu tugas.",
+          message: t(
+            "Connection error while creating task card.",
+            "Koneksi bermasalah saat membuat kartu tugas.",
+          ),
         });
         return null;
       } finally {
         setIsGenerating(false);
       }
     },
-    [workspaceId],
+    [t, workspaceId],
   );
 
   const generateAiTask = useCallback(
@@ -118,7 +125,11 @@ export function useTaskCards(
           setTaskError({
             code: body.error?.code,
             message:
-              body.error?.message ?? "Karsa AI gagal membuat kartu tugas.",
+              body.error?.message ??
+              t(
+                "Karsa AI failed to generate a task card.",
+                "Karsa AI gagal membuat kartu tugas.",
+              ),
           });
           return null;
         }
@@ -128,7 +139,10 @@ export function useTaskCards(
         return created;
       } catch {
         setTaskError({
-          message: "Koneksi bermasalah saat menghubungi Karsa AI.",
+          message: t(
+            "Connection error while reaching Karsa AI.",
+            "Koneksi bermasalah saat menghubungi Karsa AI.",
+          ),
         });
         return null;
       } finally {
@@ -136,7 +150,7 @@ export function useTaskCards(
         setGeneratingDocId(null);
       }
     },
-    [workspaceId],
+    [t, workspaceId],
   );
 
   const appendTaskCards = useCallback((incoming: TaskCardItem[]) => {

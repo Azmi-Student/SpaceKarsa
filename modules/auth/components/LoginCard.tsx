@@ -7,6 +7,8 @@ import { useState, type FormEvent } from "react";
 import { BrandMark } from "@/components/ui/BrandMark";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { LanguageSwitcher } from "@/components/ui/LanguageSwitcher";
+import { useI18n } from "@/lib/i18n/context";
 
 type AuthMode = "login" | "register";
 
@@ -39,6 +41,7 @@ export function LoginCard({
   initialMode = "login",
   initialError = null,
 }: LoginCardProps) {
+  const { t } = useI18n();
   const [mode, setMode] = useState<AuthMode>(initialMode);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -87,7 +90,12 @@ export function LoginCard({
 
       window.location.assign(body.data.redirectTo);
     } catch {
-      setErrorMessage("Koneksi bermasalah. Pastikan server lokal berjalan.");
+      setErrorMessage(
+        t(
+          "Connection error. Make sure the local server is running.",
+          "Koneksi bermasalah. Pastikan server lokal berjalan.",
+        ),
+      );
     } finally {
       setActiveAction(null);
     }
@@ -101,7 +109,10 @@ export function LoginCard({
         "/api/auth/register",
         { name, email, password, callbackUrl },
         "credentials",
-        "Gagal mendaftarkan akun. Periksa kembali data kamu.",
+        t(
+          "Failed to create account. Please check your details.",
+          "Gagal mendaftarkan akun. Periksa kembali data kamu.",
+        ),
       );
       return;
     }
@@ -110,7 +121,10 @@ export function LoginCard({
       "/api/auth/login",
       { email, password, callbackUrl },
       "credentials",
-      "Email atau password tidak sesuai.",
+      t(
+        "Invalid email or password.",
+        "Email atau password tidak sesuai.",
+      ),
     );
   }
 
@@ -119,7 +133,10 @@ export function LoginCard({
       "/api/auth/guest",
       { name: name.trim() || undefined, callbackUrl },
       "guest",
-      "Gagal memulai sesi demo. Coba lagi.",
+      t(
+        "Failed to start demo session. Please try again.",
+        "Gagal memulai sesi demo. Coba lagi.",
+      ),
     );
   }
 
@@ -139,14 +156,17 @@ export function LoginCard({
 
   return (
     <div className="relative min-h-dvh w-full overflow-x-hidden bg-white lg:h-dvh lg:overflow-hidden">
-      {/* Sliding Form Half: Left on Login, slides smoothly Right on Register */}
       <section
-        aria-label={isRegister ? "Form pendaftaran" : "Form masuk"}
+        aria-label={
+          isRegister
+            ? t("Sign up form", "Form pendaftaran")
+            : t("Sign in form", "Form masuk")
+        }
         className={`relative z-10 flex min-h-dvh w-full flex-col bg-white px-5 py-5 transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] sm:px-10 sm:py-6 lg:absolute lg:inset-y-0 lg:left-0 lg:h-dvh lg:min-h-0 lg:w-1/2 lg:overflow-y-auto lg:px-16 ${
           isRegister ? "lg:translate-x-full" : "lg:translate-x-0"
         }`}
       >
-        <header className="flex shrink-0 items-center justify-between gap-3">
+        <header className="flex shrink-0 items-center justify-between gap-2">
           <Link
             href="/"
             className="rounded-lg transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600/30 focus-visible:ring-offset-2"
@@ -154,30 +174,44 @@ export function LoginCard({
             <BrandMark size="sm" />
           </Link>
 
-          <Link
-            href="/"
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-zinc-200 px-3 text-xs font-medium text-zinc-600 transition-colors hover:bg-zinc-50 hover:text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600/30"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            <span>Beranda</span>
-          </Link>
+          <div className="flex items-center gap-2">
+            <LanguageSwitcher compact />
+            <Link
+              href="/"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-zinc-200 px-3 text-xs font-medium text-zinc-600 transition-colors hover:bg-zinc-50 hover:text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600/30"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span>{t("Home", "Beranda")}</span>
+            </Link>
+          </div>
         </header>
 
         <div className="animate-fade-up mx-auto my-auto w-full max-w-[360px] py-4">
           <div className="mb-5 space-y-1">
             <h1 className="text-2xl font-semibold tracking-tight text-zinc-900 sm:text-[26px]">
-              {isRegister ? "Buat akun baru" : "Selamat datang kembali"}
+              {isRegister
+                ? t("Create an account", "Buat akun baru")
+                : t("Welcome back", "Selamat datang kembali")}
             </h1>
             <p className="text-sm text-zinc-500">
               {isRegister
-                ? "Daftar untuk menyimpan kanvas dan tugas kelompokmu."
-                : "Masuk untuk melanjutkan ruang belajar di SpaceKarsa."}
+                ? t(
+                    "Sign up to save your study canvases and group tasks.",
+                    "Daftar untuk menyimpan kanvas dan tugas kelompokmu.",
+                  )
+                : t(
+                    "Sign in to continue studying on SpaceKarsa.",
+                    "Masuk untuk melanjutkan ruang belajar di SpaceKarsa.",
+                  )}
             </p>
           </div>
 
           {callbackUrl && callbackUrl !== "/dashboard" && (
             <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2 text-xs text-amber-800">
-              Setelah masuk, kamu akan langsung diarahkan ke{" "}
+              {t(
+                "After signing in, you will be redirected to ",
+                "Setelah masuk, kamu akan langsung diarahkan ke ",
+              )}
               <span className="font-mono font-medium">{callbackUrl}</span>.
             </div>
           )}
@@ -186,7 +220,7 @@ export function LoginCard({
             {isRegister && (
               <Input
                 id="auth-name"
-                label="Nama lengkap"
+                label={t("Full name", "Nama lengkap")}
                 type="text"
                 required
                 minLength={2}
@@ -194,7 +228,7 @@ export function LoginCard({
                 autoComplete="name"
                 value={name}
                 onChange={(event) => setName(event.target.value)}
-                placeholder="Muhamad Azmi Agil"
+                placeholder="Alex Morgan"
                 disabled={isBusy}
               />
             )}
@@ -207,7 +241,7 @@ export function LoginCard({
               autoComplete="email"
               value={email}
               onChange={(event) => setEmail(event.target.value)}
-              placeholder="nama@kampus.ac.id"
+              placeholder={t("you@university.edu", "nama@kampus.ac.id")}
               disabled={isBusy}
             />
 
@@ -222,7 +256,9 @@ export function LoginCard({
               value={password}
               onChange={(event) => setPassword(event.target.value)}
               placeholder={
-                isRegister ? "Minimal 8 karakter" : "Masukkan password"
+                isRegister
+                  ? t("At least 8 characters", "Minimal 8 karakter")
+                  : t("Enter your password", "Masukkan password")
               }
               disabled={isBusy}
               rightSlot={
@@ -232,7 +268,7 @@ export function LoginCard({
                   disabled={isBusy}
                   className="cursor-pointer rounded-md px-2 py-1 text-xs font-medium text-zinc-500 transition-colors hover:text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600/30"
                 >
-                  {showPassword ? "Tutup" : "Lihat"}
+                  {showPassword ? t("Hide", "Tutup") : t("Show", "Lihat")}
                 </button>
               }
             />
@@ -257,11 +293,11 @@ export function LoginCard({
                 <span>
                   {activeAction === "credentials"
                     ? isRegister
-                      ? "Mendaftarkan..."
-                      : "Memverifikasi..."
+                      ? t("Creating account...", "Mendaftarkan...")
+                      : t("Verifying...", "Memverifikasi...")
                     : isRegister
-                      ? "Daftar"
-                      : "Masuk"}
+                      ? t("Sign up", "Daftar")
+                      : t("Sign in", "Masuk")}
                 </span>
                 <ArrowRight className="h-4 w-4" />
               </Button>
@@ -270,7 +306,7 @@ export function LoginCard({
 
           <div className="my-4 flex items-center gap-3">
             <div className="h-px flex-1 bg-zinc-200" />
-            <span className="text-xs text-zinc-400">atau</span>
+            <span className="text-xs text-zinc-400">{t("or", "atau")}</span>
             <div className="h-px flex-1 bg-zinc-200" />
           </div>
 
@@ -283,8 +319,11 @@ export function LoginCard({
               disabled={!googleEnabled || isBusy}
               title={
                 googleEnabled
-                  ? "Lanjutkan dengan akun Google"
-                  : "Isi AUTH_GOOGLE_ID & AUTH_GOOGLE_SECRET di .env untuk mengaktifkan"
+                  ? t("Continue with Google", "Lanjutkan dengan akun Google")
+                  : t(
+                      "Set AUTH_GOOGLE_ID & AUTH_GOOGLE_SECRET in .env to enable",
+                      "Isi AUTH_GOOGLE_ID & AUTH_GOOGLE_SECRET di .env untuk mengaktifkan",
+                    )
               }
             >
               <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
@@ -307,12 +346,12 @@ export function LoginCard({
               </svg>
               <span>
                 {activeAction === "google"
-                  ? "Menghubungkan ke Google..."
-                  : "Lanjutkan dengan Google"}
+                  ? t("Connecting to Google...", "Menghubungkan ke Google...")
+                  : t("Continue with Google", "Lanjutkan dengan Google")}
               </span>
               {!googleEnabled && (
                 <span className="rounded-md bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-500">
-                  Belum aktif
+                  {t("Unavailable", "Belum aktif")}
                 </span>
               )}
             </Button>
@@ -326,34 +365,34 @@ export function LoginCard({
               className="text-zinc-700"
             >
               {activeAction === "guest"
-                ? "Menyiapkan sesi demo..."
-                : "Coba Mode Demo (Guest)"}
+                ? t("Starting demo session...", "Menyiapkan sesi demo...")
+                : t("Try Demo Mode (Guest)", "Coba Mode Demo (Guest)")}
             </Button>
           </div>
 
           <p className="mt-4 text-center text-sm text-zinc-500">
             {isRegister ? (
               <>
-                Sudah punya akun?{" "}
+                {t("Already have an account?", "Sudah punya akun?")}{" "}
                 <button
                   type="button"
                   onClick={() => switchMode("login")}
                   disabled={isBusy}
                   className="cursor-pointer py-1 font-semibold text-indigo-600 transition-colors hover:text-indigo-700 focus-visible:outline-none focus-visible:underline"
                 >
-                  Masuk
+                  {t("Sign in", "Masuk")}
                 </button>
               </>
             ) : (
               <>
-                Belum punya akun?{" "}
+                {t("Don't have an account?", "Belum punya akun?")}{" "}
                 <button
                   type="button"
                   onClick={() => switchMode("register")}
                   disabled={isBusy}
                   className="cursor-pointer py-1 font-semibold text-indigo-600 transition-colors hover:text-indigo-700 focus-visible:outline-none focus-visible:underline"
                 >
-                  Daftar
+                  {t("Sign up", "Daftar")}
                 </button>
               </>
             )}
@@ -361,7 +400,6 @@ export function LoginCard({
         </div>
       </section>
 
-      {/* Sliding Illustration Half: Right on Login, slides smoothly Left on Register */}
       <aside
         aria-hidden="true"
         className={`relative z-20 hidden min-h-dvh overflow-hidden bg-sky-100 transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] lg:absolute lg:inset-y-0 lg:left-0 lg:block lg:w-1/2 ${
@@ -370,7 +408,7 @@ export function LoginCard({
       >
         <Image
           src="/images/auth-canvas-art.jpg"
-          alt="Ilustrasi SpaceKarsa Infinite AI Study Canvas"
+          alt="SpaceKarsa Infinite AI Study Canvas illustration"
           fill
           priority
           sizes="(min-width: 1024px) 50vw, 0px"

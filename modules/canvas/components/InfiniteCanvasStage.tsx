@@ -29,7 +29,9 @@ import {
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
 } from "react";
+import { LanguageSwitcher } from "@/components/ui/LanguageSwitcher";
 import { getUserInitials } from "@/lib/format";
+import { useI18n } from "@/lib/i18n/context";
 import type { SessionUser } from "@/modules/auth/auth.schema";
 import { ShareWorkspaceModal } from "@/modules/workspaces/components/ShareWorkspaceModal";
 import type {
@@ -88,7 +90,7 @@ import type {
 } from "../canvas.schema";
 import {
   buildCanvasTemplateElements,
-  CANVAS_TEMPLATE_LIST,
+  getCanvasTemplateList,
   type CanvasTemplateId,
 } from "../canvas.templates";
 import {
@@ -227,6 +229,11 @@ export function InfiniteCanvasStage({
   initialTaskCards,
 }: InfiniteCanvasStageProps) {
   const router = useRouter();
+  const { locale, t } = useI18n();
+  const canvasTemplates = useMemo(
+    () => getCanvasTemplateList(locale),
+    [locale],
+  );
   const [workspaceMeta, setWorkspaceMeta] =
     useState<WorkspaceSummary>(workspace);
   const [elements, setElements] =
@@ -1759,8 +1766,9 @@ export function InfiniteCanvasStage({
       taskCards: taskCardsRef.current,
       members: workspaceMembers,
       bgPattern,
+      locale,
     }),
-    [bgPattern, workspaceMembers, workspaceTitle],
+    [bgPattern, locale, workspaceMembers, workspaceTitle],
   );
 
   const handleExportCanvasPng = useCallback(() => {
@@ -3134,6 +3142,7 @@ export function InfiniteCanvasStage({
         templateId,
         origin.x,
         origin.y,
+        locale,
       );
       if (blueprints.length === 0) return;
 
@@ -3163,12 +3172,12 @@ export function InfiniteCanvasStage({
       setIsTemplatesOpen(false);
       focusOnCanvasIds(insertedIds, createdElements);
     },
-    [addElement, focusOnCanvasIds, workspace.id],
+    [addElement, focusOnCanvasIds, locale, workspace.id],
   );
 
   const handleApplyBoardTemplate = useCallback(
     async (templateId: BoardTemplateId) => {
-      const template = getBoardTemplateById(templateId);
+      const template = getBoardTemplateById(templateId, locale);
       if (!template) return;
 
       const origin = getNextSideBySideOrigin(
@@ -3200,7 +3209,7 @@ export function InfiniteCanvasStage({
         }
       }
     },
-    [createManualTask, emitTaskCreate],
+    [createManualTask, emitTaskCreate, locale],
   );
 
   const selectedConnectorInfo = useMemo(() => {
@@ -3306,7 +3315,7 @@ export function InfiniteCanvasStage({
                       setIsEditingTitle(false);
                     }
                   }}
-                  aria-label="Judul kanvas"
+                  aria-label={t("Canvas title", "Judul kanvas")}
                   className="h-7 w-44 rounded-md border border-indigo-500 bg-white px-2 text-sm font-semibold text-zinc-900 focus:outline-none focus:ring-2 focus:ring-indigo-600/15 sm:w-64"
                 />
               </form>
@@ -3317,7 +3326,7 @@ export function InfiniteCanvasStage({
                   setDraftWorkspaceTitle(workspaceTitle);
                   setIsEditingTitle(true);
                 }}
-                title="Klik untuk ubah nama kanvas"
+                title={t("Click to rename canvas", "Klik untuk ubah nama kanvas")}
                 className="group flex max-w-full cursor-pointer items-center gap-1.5 rounded-md px-1 -ml-1 text-left transition-colors hover:bg-zinc-100"
               >
                 <h1 className="truncate text-sm font-semibold text-zinc-900">
@@ -3341,19 +3350,19 @@ export function InfiniteCanvasStage({
                 {combinedSaveStatus === "saving" && (
                   <>
                     <Loader2 className="h-3 w-3 animate-spin" />
-                    <span>Menyimpan...</span>
+                    <span>{t("Saving...", "Menyimpan...")}</span>
                   </>
                 )}
                 {combinedSaveStatus === "saved" && (
                   <>
                     <Check className="h-3 w-3" />
-                    <span>Tersimpan</span>
+                    <span>{t("Saved", "Tersimpan")}</span>
                   </>
                 )}
                 {combinedSaveStatus === "error" && (
                   <>
                     <AlertCircle className="h-3 w-3" />
-                    <span>Gagal simpan</span>
+                    <span>{t("Save failed", "Gagal simpan")}</span>
                   </>
                 )}
               </span>
@@ -3362,7 +3371,7 @@ export function InfiniteCanvasStage({
                   <span aria-hidden="true">·</span>
                   <span className="inline-flex shrink-0 items-center gap-1 rounded bg-amber-50 px-1.5 py-0.25 font-medium text-amber-700">
                     <Eye className="h-3 w-3" />
-                    <span>Hanya Lihat</span>
+                    <span>{t("View only", "Hanya Lihat")}</span>
                   </span>
                 </>
               )}
@@ -3371,10 +3380,10 @@ export function InfiniteCanvasStage({
         </div>
 
         <div className="relative flex shrink-0 items-center gap-2">
-          {/* Segmented View Switcher: Kanvas | Board */}
+          {/* Segmented View Switcher: Canvas | Board */}
           <div
             role="tablist"
-            aria-label="Mode tampilan ruang kerja"
+            aria-label={t("Workspace view mode", "Mode tampilan ruang kerja")}
             className="flex items-center rounded-lg border border-zinc-200 bg-zinc-50 p-0.5"
           >
             <button
@@ -3389,7 +3398,7 @@ export function InfiniteCanvasStage({
               }`}
             >
               <LayoutGrid className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Kanvas</span>
+              <span className="hidden sm:inline">{t("Canvas", "Kanvas")}</span>
             </button>
             <button
               type="button"
@@ -3421,12 +3430,17 @@ export function InfiniteCanvasStage({
             </button>
           </div>
 
+          <LanguageSwitcher compact className="hidden md:inline-flex" />
+
           {/* Overlapping Member Avatar Stack (hidden on small mobile; accessible inside Share modal) */}
           <button
             type="button"
             onClick={() => setIsMembersOpen((prev) => !prev)}
-            title={`${workspaceMembers.length} anggota bergabung`}
-            aria-label="Lihat daftar anggota kanvas"
+            title={t(
+              `${workspaceMembers.length} ${workspaceMembers.length === 1 ? "member" : "members"} joined`,
+              `${workspaceMembers.length} anggota bergabung`,
+            )}
+            aria-label={t("View canvas members", "Lihat daftar anggota kanvas")}
             aria-expanded={isMembersOpen}
             className={`hidden h-8 cursor-pointer items-center gap-1.5 rounded-lg border px-2 text-xs font-medium tabular-nums transition-colors sm:inline-flex ${
               isMembersOpen
@@ -3454,7 +3468,7 @@ export function InfiniteCanvasStage({
                     )}
                     {isOnline && (
                       <span
-                        title="Online sekarang"
+                        title={t("Online now", "Online sekarang")}
                         className="absolute -right-0.5 -bottom-0.5 h-2 w-2 rounded-full bg-emerald-500 ring-1 ring-white"
                       />
                     )}
@@ -3477,12 +3491,12 @@ export function InfiniteCanvasStage({
             <div className="animate-modal-in absolute top-11 right-0 z-40 w-64 rounded-xl border border-zinc-200 bg-white p-3 shadow-md">
               <div className="mb-2 flex items-center justify-between">
                 <span className="text-xs font-semibold text-zinc-900">
-                  Anggota Kanvas ({workspaceMembers.length})
+                  {t("Canvas Members", "Anggota Kanvas")} ({workspaceMembers.length})
                 </span>
                 <button
                   type="button"
                   onClick={() => setIsMembersOpen(false)}
-                  aria-label="Tutup daftar anggota"
+                  aria-label={t("Close member list", "Tutup daftar anggota")}
                   className="flex h-6 w-6 cursor-pointer items-center justify-center rounded text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
                 >
                   <X className="h-3.5 w-3.5" />
@@ -3520,9 +3534,9 @@ export function InfiniteCanvasStage({
                       }`}
                     >
                       {member.accessRole === "creator"
-                        ? "Pemilik"
+                        ? t("Owner", "Pemilik")
                         : member.accessRole === "viewer"
-                          ? "Hanya Lihat"
+                          ? t("View only", "Hanya Lihat")
                           : "Editor"}
                     </span>
                   </li>
@@ -3537,7 +3551,11 @@ export function InfiniteCanvasStage({
                 className="mt-2.5 flex h-8 w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-zinc-200 bg-zinc-50 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-100 hover:text-zinc-900"
               >
                 <Share2 className="h-3.5 w-3.5 text-indigo-600" />
-                <span>{isCreator ? "Kelola akses & undang..." : "Lihat akses & link..."}</span>
+                <span>
+                  {isCreator
+                    ? t("Manage access & invite...", "Kelola akses & undang...")
+                    : t("View access & link...", "Lihat akses & link...")}
+                </span>
               </button>
             </div>
           )}
@@ -3548,11 +3566,17 @@ export function InfiniteCanvasStage({
               setIsMembersOpen(false);
               setIsShareModalOpen(true);
             }}
-            aria-label="Bagikan kanvas"
+            aria-label={t("Share canvas", "Bagikan kanvas")}
             title={
               workspaceMeta.linkShareEnabled
-                ? "Bagikan kanvas & kelola akses anggota"
-                : "Akses link dibatasi — kelola anggota"
+                ? t(
+                    "Share canvas & manage member access",
+                    "Bagikan kanvas & kelola akses anggota",
+                  )
+                : t(
+                    "Link access restricted — manage members",
+                    "Akses link dibatasi — kelola anggota",
+                  )
             }
             className="inline-flex h-9 w-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-indigo-600 text-xs font-medium text-white transition-colors hover:bg-indigo-700 sm:h-8 sm:w-auto sm:px-3"
           >
@@ -3561,7 +3585,7 @@ export function InfiniteCanvasStage({
             ) : (
               <Lock className="h-3.5 w-3.5" />
             )}
-            <span className="hidden sm:inline">Bagikan</span>
+            <span className="hidden sm:inline">{t("Share", "Bagikan")}</span>
           </button>
         </div>
       </header>
@@ -3759,8 +3783,11 @@ export function InfiniteCanvasStage({
               <>
                 <button
                   type="button"
-                  aria-label="Geser pangkal panah"
-                  title="Seret untuk memindah atau menempelkan pangkal panah"
+                  aria-label={t("Move arrow start", "Geser pangkal panah")}
+                  title={t(
+                    "Drag to move or snap arrow start",
+                    "Seret untuk memindah atau menempelkan pangkal panah",
+                  )}
                   onPointerDown={(event) => {
                     event.stopPropagation();
                     stageRef.current?.setPointerCapture(event.pointerId);
@@ -3777,8 +3804,11 @@ export function InfiniteCanvasStage({
                 />
                 <button
                   type="button"
-                  aria-label="Geser ujung panah"
-                  title="Seret untuk memindah atau menempelkan ujung panah"
+                  aria-label={t("Move arrow end", "Geser ujung panah")}
+                  title={t(
+                    "Drag to move or snap arrow end",
+                    "Seret untuk memindah atau menempelkan ujung panah",
+                  )}
                   onPointerDown={(event) => {
                     event.stopPropagation();
                     stageRef.current?.setPointerCapture(event.pointerId);
@@ -3855,7 +3885,10 @@ export function InfiniteCanvasStage({
                   viewport,
                 );
                 void runCanvasAgentPrompt({
-                  prompt: `Jelaskan secara ringkas dan mudah dipahami tentang "${snippet}" berdasarkan konteks catatan/dokumen di ruang kerja ini (tidak perlu membuat objek di kanvas).`,
+                  prompt: t(
+                    `Explain "${snippet}" concisely and clearly based on the notes/documents in this workspace (do not create any objects on the canvas).`,
+                    `Jelaskan secara ringkas dan mudah dipahami tentang "${snippet}" berdasarkan konteks catatan/dokumen di ruang kerja ini (tidak perlu membuat objek di kanvas).`,
+                  ),
                   activeView: viewMode,
                   documentId: selectableDocs.some(
                     (doc) => doc.documentId === agentDocumentId,
@@ -3991,12 +4024,18 @@ export function InfiniteCanvasStage({
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-6 pb-16 sm:pb-0">
               <div className="max-w-xs text-center">
                 <p className="text-sm font-medium text-zinc-500">
-                  Kanvas masih kosong
+                  {t("Canvas is empty", "Kanvas masih kosong")}
                 </p>
                 <p className="mt-1 text-xs text-zinc-400">
                   {isReadOnly
-                    ? "Belum ada catatan atau kartu tugas di kanvas ini."
-                    : "Pilih alat di kiri, drop file PDF, atau tempel teks untuk mulai."}
+                    ? t(
+                        "There are no notes or task cards on this canvas yet.",
+                        "Belum ada catatan atau kartu tugas di kanvas ini.",
+                      )
+                    : t(
+                        "Pick a tool on the left, drop a PDF, or paste text to start.",
+                        "Pilih alat di kiri, drop file PDF, atau tempel teks untuk mulai.",
+                      )}
                 </p>
               </div>
             </div>
@@ -4010,32 +4049,38 @@ export function InfiniteCanvasStage({
             className="animate-modal-in absolute top-3 left-1/2 z-20 flex max-w-[calc(100vw-24px)] -translate-x-1/2 flex-wrap items-center justify-center gap-2 rounded-xl border border-zinc-200 bg-white/95 px-3 py-1.5 text-xs shadow-sm backdrop-blur-xs sm:top-4 sm:flex-nowrap"
           >
             <div className="flex items-center gap-1.5">
-              {INK_COLORS.map((color) => (
-                <button
-                  key={color.id}
-                  type="button"
-                  onClick={() =>
-                    updateElementPayload(
-                      selectedConnectorInfo.element.id,
-                      {
-                        ...selectedConnectorInfo.element.payload,
-                        color: color.hex,
-                      },
-                      0,
-                    )
-                  }
-                  title={`Warna panah ${color.label}`}
-                  aria-label={`Ubah warna panah ke ${color.label}`}
-                  className={`h-4 w-4 cursor-pointer rounded-full transition-transform ${
-                    (
-                      selectedConnectorInfo.element.payload.color ?? "#4f46e5"
-                    ).toLowerCase() === color.hex
-                      ? "scale-110 ring-2 ring-indigo-600 ring-offset-1"
-                      : "hover:scale-105"
-                  }`}
-                  style={{ backgroundColor: color.hex }}
-                />
-              ))}
+              {INK_COLORS.map((color) => {
+                const colorLabel = locale === "id" ? color.labelId : color.label;
+                return (
+                  <button
+                    key={color.id}
+                    type="button"
+                    onClick={() =>
+                      updateElementPayload(
+                        selectedConnectorInfo.element.id,
+                        {
+                          ...selectedConnectorInfo.element.payload,
+                          color: color.hex,
+                        },
+                        0,
+                      )
+                    }
+                    title={t(`Arrow color ${colorLabel}`, `Warna panah ${colorLabel}`)}
+                    aria-label={t(
+                      `Change arrow color to ${colorLabel}`,
+                      `Ubah warna panah ke ${colorLabel}`,
+                    )}
+                    className={`h-4 w-4 cursor-pointer rounded-full transition-transform ${
+                      (
+                        selectedConnectorInfo.element.payload.color ?? "#4f46e5"
+                      ).toLowerCase() === color.hex
+                        ? "scale-110 ring-2 ring-indigo-600 ring-offset-1"
+                        : "hover:scale-105"
+                    }`}
+                    style={{ backgroundColor: color.hex }}
+                  />
+                );
+              })}
               <CustomColorSwatch
                 size="sm"
                 value={selectedConnectorInfo.element.payload.color ?? "#4f46e5"}
@@ -4048,7 +4093,7 @@ export function InfiniteCanvasStage({
                       ).toLowerCase(),
                   )
                 }
-                label="Pilih warna panah bebas"
+                label={t("Pick custom arrow color", "Pilih warna panah bebas")}
                 onChange={(hex) =>
                   updateElementPayload(
                     selectedConnectorInfo.element.id,
@@ -4108,14 +4153,14 @@ export function InfiniteCanvasStage({
                 })
               }
               placeholder="Label..."
-              aria-label="Label panah penghubung"
+              aria-label={t("Connector arrow label", "Label panah penghubung")}
               className="h-7 w-24 rounded-md border border-zinc-200 bg-zinc-50 px-2 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-indigo-500 focus:bg-white focus:outline-none sm:w-32"
             />
             <button
               type="button"
               onClick={() => removeElementById(selectedConnectorInfo.element.id)}
-              title="Hapus panah (Del)"
-              aria-label="Hapus panah"
+              title={t("Delete arrow (Del)", "Hapus panah (Del)")}
+              aria-label={t("Delete arrow", "Hapus panah")}
               className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-zinc-500 transition-colors hover:bg-red-50 hover:text-red-600"
             >
               <Trash2 className="h-3.5 w-3.5" />
@@ -4130,7 +4175,10 @@ export function InfiniteCanvasStage({
             className="animate-modal-in absolute top-3 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1.5 rounded-xl border border-zinc-200 bg-white/95 px-3 py-1.5 text-xs shadow-sm backdrop-blur-xs sm:top-4"
           >
             <span className="pr-1 font-medium tabular-nums text-zinc-700">
-              {selectedIds.length} objek dipilih
+              {t(
+                `${selectedIds.length} selected`,
+                `${selectedIds.length} objek dipilih`,
+              )}
             </span>
             <div className="h-3.5 w-px bg-zinc-200" aria-hidden="true" />
             {selectedNotesText && (
@@ -4138,46 +4186,60 @@ export function InfiniteCanvasStage({
                 type="button"
                 disabled={isTaskGenerating}
                 onClick={() => void handleGenerateTaskFromSelection()}
-                title="Ubah catatan yang dipilih menjadi Actionable Task Card dengan Karsa AI"
+                title={t(
+                  "Turn selected notes into an Actionable Task Card with Karsa AI",
+                  "Ubah catatan yang dipilih menjadi Actionable Task Card dengan Karsa AI",
+                )}
                 className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-md bg-indigo-600 px-2.5 font-medium text-white transition-colors hover:bg-indigo-700 disabled:opacity-60"
               >
                 <Wand2 className="h-3.5 w-3.5" />
                 <span>
-                  {isTaskGenerating ? "Memproses..." : "Jadikan Task AI"}
+                  {isTaskGenerating
+                    ? t("Processing...", "Memproses...")
+                    : t("Turn into AI Task", "Jadikan Task AI")}
                 </span>
               </button>
             )}
             <button
               type="button"
               onClick={tidyUpSelectedItems}
-              title="Rapikan susunan objek terpilih menjadi grid"
+              title={t(
+                "Arrange selected objects into a clean grid",
+                "Rapikan susunan objek terpilih menjadi grid",
+              )}
               className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-md px-2 font-medium text-zinc-700 transition-colors hover:bg-zinc-100"
             >
               <LayoutGrid className="h-3.5 w-3.5" />
-              <span>Rapikan</span>
+              <span>{t("Tidy up", "Rapikan")}</span>
             </button>
             <button
               type="button"
               onClick={() => void duplicateSelectedItems()}
-              title="Duplikat objek terpilih (Ctrl+D)"
+              title={t(
+                "Duplicate selected objects (Ctrl+D)",
+                "Duplikat objek terpilih (Ctrl+D)",
+              )}
               className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-md px-2 font-medium text-zinc-700 transition-colors hover:bg-zinc-100"
             >
               <Copy className="h-3.5 w-3.5" />
-              <span>Duplikat</span>
+              <span>{t("Duplicate", "Duplikat")}</span>
             </button>
             <button
               type="button"
               onClick={deleteSelectedItems}
-              title="Hapus objek terpilih (Del)"
+              title={t(
+                "Delete selected objects (Del)",
+                "Hapus objek terpilih (Del)",
+              )}
               className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-md px-2 font-medium text-red-600 transition-colors hover:bg-red-50"
             >
               <Trash2 className="h-3.5 w-3.5" />
-              <span>Hapus</span>
+              <span>{t("Delete", "Hapus")}</span>
             </button>
             <button
               type="button"
               onClick={() => setSelectedIds([])}
-              aria-label="Batalkan pilihan"
+              aria-label={t("Clear selection", "Batalkan pilihan")}
               className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-700"
             >
               <X className="h-3.5 w-3.5" />
@@ -4254,20 +4316,21 @@ export function InfiniteCanvasStage({
           >
             <div className="mb-2 flex items-center justify-between">
               <span className="text-xs font-semibold text-zinc-900">
-                Sisipkan Template Belajar
+                {t("Insert Study Template", "Sisipkan Template Belajar")}
               </span>
               <button
                 type="button"
                 onClick={() => setIsTemplatesOpen(false)}
-                aria-label="Tutup daftar template"
+                aria-label={t("Close template list", "Tutup daftar template")}
                 className="flex h-6 w-6 cursor-pointer items-center justify-center rounded text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
             </div>
             <div className="max-h-[60dvh] space-y-1.5 overflow-y-auto pr-0.5">
-              {CANVAS_TEMPLATE_LIST.filter((t) => t.id !== "blank").map(
-                (template) => {
+              {canvasTemplates
+                .filter((tmpl) => tmpl.id !== "blank")
+                .map((template) => {
                   const Icon = TEMPLATE_ICON_MAP[template.id];
                   return (
                     <button
@@ -4289,8 +4352,7 @@ export function InfiniteCanvasStage({
                       </span>
                     </button>
                   );
-                },
-              )}
+                })}
             </div>
           </div>
         )}
@@ -4308,7 +4370,10 @@ export function InfiniteCanvasStage({
         {isFileDragOver && (
           <div className="pointer-events-none absolute inset-3 z-30 flex items-center justify-center rounded-2xl border-2 border-dashed border-indigo-400 bg-indigo-50/60">
             <p className="rounded-lg bg-white px-4 py-2 text-sm font-medium text-indigo-700 shadow-xs">
-              Lepas file di sini untuk mengunggah (PDF atau teks)
+              {t(
+                "Drop file here to upload (PDF or text)",
+                "Lepas file di sini untuk mengunggah (PDF atau teks)",
+              )}
             </p>
           </div>
         )}
@@ -4354,7 +4419,7 @@ export function InfiniteCanvasStage({
               onDuplicateTask={async (card) => {
                 const baseTitle = card.title.slice(0, 148).trim();
                 const created = await createManualTask({
-                  title: `${baseTitle} (Salinan)`,
+                  title: `${baseTitle} ${t("(Copy)", "(Salinan)")}`,
                   courseTag: card.courseTag,
                   deadline: card.deadline,
                   status: card.status,

@@ -17,6 +17,7 @@ import {
   Type,
   Wand2,
 } from "lucide-react";
+import { useI18n } from "@/lib/i18n/context";
 
 interface CanvasContextMenuProps {
   x: number;
@@ -73,6 +74,7 @@ export function CanvasContextMenu({
   onResetZoom,
   onExportPng,
 }: CanvasContextMenuProps) {
+  const { t } = useI18n();
   const trimmedText = selectedText?.trim() ?? "";
   const previewSnippet =
     trimmedText.length > 18 ? `${trimmedText.slice(0, 18)}…` : trimmedText;
@@ -80,7 +82,7 @@ export function CanvasContextMenu({
   return (
     <div
       role="menu"
-      aria-label="Menu konteks kanvas"
+      aria-label={t("Canvas context menu", "Menu konteks kanvas")}
       onPointerDown={(event) => event.stopPropagation()}
       onContextMenu={(event) => event.preventDefault()}
       style={{ left: x, top: y }}
@@ -96,7 +98,9 @@ export function CanvasContextMenu({
           >
             <span className="flex min-w-0 items-center gap-2">
               <MessageSquareText className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">Tanya AI: &ldquo;{previewSnippet}&rdquo;</span>
+              <span className="truncate">
+                {t("Ask AI", "Tanya AI")}: &ldquo;{previewSnippet}&rdquo;
+              </span>
             </span>
           </button>
           <button
@@ -107,7 +111,7 @@ export function CanvasContextMenu({
           >
             <span className="flex items-center gap-2">
               <Copy className="h-3.5 w-3.5 text-zinc-500" />
-              <span>Salin Teks Terpilih</span>
+              <span>{t("Copy Selected Text", "Salin Teks Terpilih")}</span>
             </span>
           </button>
           <button
@@ -118,7 +122,7 @@ export function CanvasContextMenu({
           >
             <span className="flex items-center gap-2">
               <Highlighter className="h-3.5 w-3.5" />
-              <span>Sorot pakai Stabilo</span>
+              <span>{t("Highlight with Marker", "Sorot pakai Stabilo")}</span>
             </span>
             <kbd className="font-mono text-[10px] text-amber-500">M</kbd>
           </button>
@@ -138,7 +142,9 @@ export function CanvasContextMenu({
               <span className="flex items-center gap-2">
                 <Wand2 className="h-3.5 w-3.5" />
                 <span>
-                  {isTaskGenerating ? "Memproses..." : "Jadikan Task AI"}
+                  {isTaskGenerating
+                    ? t("Processing...", "Memproses...")
+                    : t("Turn into AI Task", "Jadikan Task AI")}
                 </span>
               </span>
             </button>
@@ -152,7 +158,9 @@ export function CanvasContextMenu({
             >
               <span className="flex items-center gap-2">
                 <Copy className="h-3.5 w-3.5 text-zinc-500" />
-                <span>Salin ({selectedCount})</span>
+                <span>
+                  {t("Copy", "Salin")} ({selectedCount})
+                </span>
               </span>
               <kbd className="font-mono text-[10px] text-zinc-400">Ctrl+C</kbd>
             </button>
@@ -166,7 +174,7 @@ export function CanvasContextMenu({
             >
               <span className="flex items-center gap-2">
                 <ClipboardPaste className="h-3.5 w-3.5 text-zinc-500" />
-                <span>Tempel di sini</span>
+                <span>{t("Paste here", "Tempel di sini")}</span>
               </span>
               <kbd className="font-mono text-[10px] text-zinc-400">Ctrl+V</kbd>
             </button>
@@ -181,7 +189,9 @@ export function CanvasContextMenu({
               >
                 <span className="flex items-center gap-2">
                   <Files className="h-3.5 w-3.5 text-zinc-500" />
-                  <span>Duplikat ({selectedCount})</span>
+                  <span>
+                    {t("Duplicate", "Duplikat")} ({selectedCount})
+                  </span>
                 </span>
                 <kbd className="font-mono text-[10px] text-zinc-400">
                   Ctrl+D
@@ -195,7 +205,7 @@ export function CanvasContextMenu({
               >
                 <span className="flex items-center gap-2">
                   <BringToFront className="h-3.5 w-3.5 text-zinc-500" />
-                  <span>Bawa ke Depan</span>
+                  <span>{t("Bring to Front", "Bawa ke Depan")}</span>
                 </span>
               </button>
               <button
@@ -206,7 +216,9 @@ export function CanvasContextMenu({
               >
                 <span className="flex items-center gap-2">
                   <Trash2 className="h-3.5 w-3.5" />
-                  <span>Hapus ({selectedCount})</span>
+                  <span>
+                    {t("Delete", "Hapus")} ({selectedCount})
+                  </span>
                 </span>
                 <kbd className="font-mono text-[10px] text-red-400">Del</kbd>
               </button>
@@ -224,7 +236,7 @@ export function CanvasContextMenu({
       >
         <span className="flex items-center gap-2">
           <StickyNote className="h-3.5 w-3.5 text-zinc-500" />
-          <span>Tambah Sticky di sini</span>
+          <span>{t("Add Sticky Note here", "Tambah Sticky di sini")}</span>
         </span>
         <kbd className="font-mono text-[10px] text-zinc-400">S</kbd>
       </button>
@@ -237,7 +249,7 @@ export function CanvasContextMenu({
       >
         <span className="flex items-center gap-2">
           <Type className="h-3.5 w-3.5 text-zinc-500" />
-          <span>Tambah Teks di sini</span>
+          <span>{t("Add Text here", "Tambah Teks di sini")}</span>
         </span>
         <kbd className="font-mono text-[10px] text-zinc-400">T</kbd>
       </button>
@@ -250,7 +262,7 @@ export function CanvasContextMenu({
       >
         <span className="flex items-center gap-2">
           <ListChecks className="h-3.5 w-3.5 text-zinc-500" />
-          <span>Tambah Task Manual</span>
+          <span>{t("Add Manual Task", "Tambah Task Manual")}</span>
         </span>
       </button>
 
@@ -262,7 +274,7 @@ export function CanvasContextMenu({
       >
         <span className="flex items-center gap-2">
           <Wand2 className="h-3.5 w-3.5" />
-          <span>Buka Karsa AI</span>
+          <span>{t("Open Karsa AI", "Buka Karsa AI")}</span>
         </span>
       </button>
 
@@ -277,7 +289,7 @@ export function CanvasContextMenu({
         >
           <span className="flex items-center gap-2">
             <CheckSquare className="h-3.5 w-3.5 text-zinc-500" />
-            <span>Pilih Semua</span>
+            <span>{t("Select All", "Pilih Semua")}</span>
           </span>
           <kbd className="font-mono text-[10px] text-zinc-400">Ctrl+A</kbd>
         </button>
@@ -291,7 +303,7 @@ export function CanvasContextMenu({
       >
         <span className="flex items-center gap-2">
           <Scan className="h-3.5 w-3.5 text-zinc-500" />
-          <span>Sesuaikan Isi Kanvas</span>
+          <span>{t("Fit to Content", "Sesuaikan Isi Kanvas")}</span>
         </span>
         <kbd className="font-mono text-[10px] text-zinc-400">F</kbd>
       </button>
@@ -304,7 +316,7 @@ export function CanvasContextMenu({
       >
         <span className="flex items-center gap-2">
           <Maximize className="h-3.5 w-3.5 text-zinc-500" />
-          <span>Reset Zoom 100%</span>
+          <span>{t("Reset Zoom 100%", "Reset Zoom 100%")}</span>
         </span>
         <kbd className="font-mono text-[10px] text-zinc-400">Ctrl+0</kbd>
       </button>
@@ -318,7 +330,7 @@ export function CanvasContextMenu({
         >
           <span className="flex items-center gap-2">
             <Download className="h-3.5 w-3.5 text-zinc-500" />
-            <span>Ekspor Kanvas (PNG)</span>
+            <span>{t("Export Canvas (PNG)", "Ekspor Kanvas (PNG)")}</span>
           </span>
         </button>
       )}

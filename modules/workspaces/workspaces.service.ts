@@ -370,21 +370,25 @@ function resolveUniqueWorkspaceTitle(
 export async function createWorkspace(
   userId: string,
   input: CreateWorkspaceInput,
+  locale: "en" | "id" = "en",
 ): Promise<WorkspaceSummary> {
   const existingRows = await listOwnedWorkspaceTitles(userId);
   const uniqueTitle = resolveUniqueWorkspaceTitle(
     input.title,
     existingRows.map((row) => row.title),
   );
-  const starterElements = buildCanvasTemplateElements(input.template).map(
-    (item) => ({
-      ...(item.id ? { id: item.id } : {}),
-      type: item.type,
-      posX: item.posX,
-      posY: item.posY,
-      payload: item.payload as Prisma.InputJsonValue,
-    }),
-  );
+  const starterElements = buildCanvasTemplateElements(
+    input.template,
+    100,
+    64,
+    locale,
+  ).map((item) => ({
+    ...(item.id ? { id: item.id } : {}),
+    type: item.type,
+    posX: item.posX,
+    posY: item.posY,
+    payload: item.payload as Prisma.InputJsonValue,
+  }));
   const created = await createWorkspaceWithCreator({
     ownerId: userId,
     title: uniqueTitle,
@@ -397,11 +401,14 @@ export async function createWorkspace(
 export async function createGuestDemoWorkspace(
   userId: string,
   userName: string,
+  locale: "en" | "id" = "en",
 ): Promise<WorkspaceSummary> {
+  const isId = locale === "id";
   const starterElements = buildCanvasTemplateElements(
     "group_task",
     80,
     64,
+    locale,
   ).map((item) => ({
     ...(item.id ? { id: item.id } : {}),
     type: item.type,
@@ -417,41 +424,55 @@ export async function createGuestDemoWorkspace(
   const demoSubtasks = [
     {
       id: randomUUID(),
-      text: "Analisis kebutuhan skalabilitas Managed DBaaS vs Self-Managed",
+      text: isId
+        ? "Analisis kebutuhan skalabilitas Managed DBaaS vs Self-Managed"
+        : "Compare Managed DBaaS vs Self-Managed scalability trade-offs",
       done: true,
       assigneeName: userName,
     },
     {
       id: randomUUID(),
-      text: "Buat diagram arsitektur replikasi PostgreSQL di kanvas",
+      text: isId
+        ? "Buat diagram arsitektur replikasi PostgreSQL di kanvas"
+        : "Sketch the PostgreSQL replication architecture on the canvas",
       done: true,
       assigneeName: userName,
     },
     {
       id: randomUUID(),
-      text: "Drop slide PDF materi kuliah ke kanvas sebagai referensi tim",
+      text: isId
+        ? "Drop slide PDF materi kuliah ke kanvas sebagai referensi tim"
+        : "Drop lecture PDF slides onto the canvas as team references",
       done: false,
     },
     {
       id: randomUUID(),
-      text: "Susun 5 slide ringkasan perbandingan biaya & latensi",
+      text: isId
+        ? "Susun 5 slide ringkasan perbandingan biaya & latensi"
+        : "Draft 5 summary slides comparing cost & latency metrics",
       done: false,
     },
     {
       id: randomUUID(),
-      text: "Bagikan Share Link ke anggota kelompok untuk review akhir",
+      text: isId
+        ? "Bagikan Share Link ke anggota kelompok untuk review akhir"
+        : "Share the workspace link with teammates for final review",
       done: false,
     },
   ];
 
   const created = await createWorkspaceWithCreator({
     ownerId: userId,
-    title: "Demo SpaceKarsa — Cloud Computing",
+    title: isId
+      ? "Demo SpaceKarsa — Cloud Computing"
+      : "SpaceKarsa Demo — Cloud Computing",
     shareToken: generateShareToken(),
     starterElements,
     starterTaskCards: [
       {
-        title: "Tugas Kelompok: Arsitektur Database di Cloud",
+        title: isId
+          ? "Tugas Kelompok: Arsitektur Database di Cloud"
+          : "Group Project: Cloud Database Architecture",
         courseTag: "Cloud Computing",
         subtasks: demoSubtasks as Prisma.InputJsonValue,
         deadline: demoDeadline,

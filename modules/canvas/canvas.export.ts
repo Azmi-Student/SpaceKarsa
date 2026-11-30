@@ -15,9 +15,10 @@ import {
   type TaskCardBoundInput,
 } from "./canvas.geometry";
 import type { CanvasElementItem } from "./canvas.schema";
+import type { Locale } from "@/lib/i18n/types";
 import {
   formatTaskDeadline,
-  TASK_STATUS_META,
+  getTaskStatusLabel,
 } from "@/modules/tasks/tasks.presenter";
 import type { TaskCardItem } from "@/modules/tasks/tasks.schema";
 import type { WorkspaceMemberSummary } from "@/modules/workspaces/workspaces.schema";
@@ -28,6 +29,7 @@ export interface WorkspaceExportOptions {
   taskCards: TaskCardItem[];
   members?: WorkspaceMemberSummary[];
   bgPattern: CanvasBgPattern;
+  locale?: Locale;
 }
 
 function drawWrappedLines(
@@ -99,12 +101,18 @@ function escapeHtml(raw: string): string {
     .replace(/'/g, "&#39;");
 }
 
-function formatDocTypeLabel(docType: "task" | "material"): string {
-  return docType === "task" ? "Soal / Tugas" : "Materi Kuliah";
+function formatDocTypeLabel(
+  docType: "task" | "material",
+  locale: Locale = "en",
+): string {
+  if (locale === "id") {
+    return docType === "task" ? "Soal / Tugas" : "Materi Kuliah";
+  }
+  return docType === "task" ? "Assignment / Task" : "Lecture Material";
 }
 
-function formatExportTimestampWib(): string {
-  return new Intl.DateTimeFormat("id-ID", {
+function formatExportTimestamp(locale: Locale = "en"): string {
+  return new Intl.DateTimeFormat(locale === "id" ? "id-ID" : "en-US", {
     day: "numeric",
     month: "long",
     year: "numeric",
@@ -117,7 +125,7 @@ function formatExportTimestampWib(): string {
 export function renderCanvasToDataUrl(
   options: WorkspaceExportOptions,
 ): string | null {
-  const { elements, taskCards, bgPattern } = options;
+  const { elements, taskCards, bgPattern, locale = "en" } = options;
 
   const taskBoundsList: TaskCardBoundInput[] = taskCards.map((card) => ({
     id: card.id,
@@ -343,7 +351,9 @@ export function renderCanvasToDataUrl(
       ctx.textAlign = "left";
       ctx.textBaseline = "top";
       ctx.fillText(
-        `${el.payload.fileKind === "pdf" ? "PDF" : "Teks"} · ${el.payload.pageCount} halaman`,
+        locale === "id"
+          ? `${el.payload.fileKind === "pdf" ? "PDF" : "Teks"} · ${el.payload.pageCount} halaman`
+          : `${el.payload.fileKind === "pdf" ? "PDF" : "Text"} · ${el.payload.pageCount} ${el.payload.pageCount === 1 ? "page" : "pages"}`,
         el.posX + 16,
         el.posY + 64,
       );
@@ -358,7 +368,7 @@ export function renderCanvasToDataUrl(
     const completed = card.subtasks.filter((s) => s.done).length;
     const total = card.subtasks.length;
     const pct = total > 0 ? completed / total : 0;
-    const statusLabel = TASK_STATUS_META[card.status].label;
+    const statusLabel = getTaskStatusLabel(card.status, locale);
 
     ctx.save();
     ctx.fillStyle = "#ffffff";
@@ -407,7 +417,7 @@ export function renderCanvasToDataUrl(
       ctx.fillStyle = card.status === "done" ? "#047857" : "#b45309";
       ctx.textAlign = "right";
       ctx.fillText(
-        formatTaskDeadline(card.deadline),
+        formatTaskDeadline(card.deadline, locale),
         card.posX + cardW - 16,
         card.posY + 26,
       );
@@ -507,31 +517,40 @@ function sortByVisualReadingOrder<T extends { posX: number; posY: number }>(
 export function buildWorkspaceMarkdown(
   options: WorkspaceExportOptions,
 ): string {
-  const { title, elements, taskCards, members = [] } = options;
+  const { title, elements, taskCards, members = [], locale = "en" } = options;
+  const isId = locale === "id";
   const lines: string[] = [];
 
-  lines.push(`# ${title.trim() || "Kanvas SpaceKarsa"}`);
+  lines.push(`# ${title.trim() || (isId ? "Kanvas SpaceKarsa" : "SpaceKarsa Canvas")}`);
   lines.push("");
-  lines.push(`- **Diekspor:** ${formatExportTimestampWib()} WIB`);
+  lines.push(
+    `- **${isId ? "Diekspor" : "Exported"}:** ${formatExportTimestamp(locale)} WIB`,
+  );
   if (members.length > 0) {
     lines.push(
-      `- **Anggota (${members.length}):** ${members.map((m) => m.name).join(", ")}`,
+      `- **${isId ? "Anggota" : "Members"} (${members.length}):** ${members.map((m) => m.name).join(", ")}`,
     );
   }
   lines.push("");
 
   // 1. Actionable Task Cards
   if (taskCards.length > 0) {
-    lines.push("## Daftar Tugas");
+    lines.push(isId ? "## Daftar Tugas" : "## Task List");
     lines.push("");
 
     const sortedTasks = sortByVisualReadingOrder(taskCards);
     for (const card of sortedTasks) {
-      const statusLabel = TASK_STATUS_META[card.status].label;
+      const statusLabel = getTaskStatusLabel(card.status, locale);
       const metaParts: string[] = [`Status: **${statusLabel}**`];
-      if (card.courseTag) metaParts.push(`Mata Kuliah: \`${card.courseTag}\``);
+      if (card.courseTag) {
+        metaParts.push(
+          `${isId ? "Mata Kuliah" : "Course"}: \`${card.courseTag}\``,
+        );
+      }
       if (card.deadline) {
-        metaParts.push(`Deadline: ${formatTaskDeadline(card.deadline)}`);
+        metaParts.push(
+          `Deadline: ${formatTaskDeadline(card.deadline, locale)}`,
+        );
       }
 
       lines.push(`### ${card.title}`);
@@ -566,7 +585,7 @@ export function buildWorkspaceMarkdown(
   );
 
   if (noteNodes.length > 0) {
-    lines.push("## Catatan & Ide Kanvas");
+    lines.push(isId ? "## Catatan & Ide Kanvas" : "## Canvas Notes & Ideas");
     lines.push("");
     for (const node of noteNodes) {
       const text = node.payload.content.trim();
@@ -595,12 +614,15 @@ export function buildWorkspaceMarkdown(
   );
 
   if (docNodes.length > 0) {
-    lines.push("## Dokumen Terlampir");
+    lines.push(isId ? "## Dokumen Terlampir" : "## Attached Documents");
     lines.push("");
     for (const doc of docNodes) {
-      const docTypeLabel = formatDocTypeLabel(doc.payload.docType);
+      const docTypeLabel = formatDocTypeLabel(doc.payload.docType, locale);
+      const pageLabel = isId
+        ? `${doc.payload.pageCount} halaman`
+        : `${doc.payload.pageCount} ${doc.payload.pageCount === 1 ? "page" : "pages"}`;
       lines.push(
-        `- **${doc.payload.fileName}** (${docTypeLabel}, ${doc.payload.pageCount} halaman)`,
+        `- **${doc.payload.fileName}** (${docTypeLabel}, ${pageLabel})`,
       );
     }
     lines.push("");
@@ -645,7 +667,8 @@ export async function copyWorkspaceMarkdown(
 export function exportWorkspaceToPdfPrint(
   options: WorkspaceExportOptions,
 ): boolean {
-  const { title, elements, taskCards, members = [] } = options;
+  const { title, elements, taskCards, members = [], locale = "en" } = options;
+  const isId = locale === "id";
   if (elements.length === 0 && taskCards.length === 0) return false;
 
   const canvasDataUrl = renderCanvasToDataUrl(options);
@@ -677,10 +700,10 @@ export function exportWorkspaceToPdfPrint(
   const tasksHtml =
     sortedTasks.length > 0
       ? `<section class="section">
-          <h2>Daftar Tugas (${sortedTasks.length})</h2>
+          <h2>${isId ? "Daftar Tugas" : "Task List"} (${sortedTasks.length})</h2>
           ${sortedTasks
             .map((card) => {
-              const statusLabel = TASK_STATUS_META[card.status].label;
+              const statusLabel = getTaskStatusLabel(card.status, locale);
               const subtasksHtml = card.subtasks
                 .map(
                   (sub) =>
@@ -701,7 +724,7 @@ export function exportWorkspaceToPdfPrint(
                 </div>
                 <div class="task-meta">
                   ${card.courseTag ? `<span>${escapeHtml(card.courseTag)}</span>` : ""}
-                  ${card.deadline ? `<span>Deadline: ${escapeHtml(formatTaskDeadline(card.deadline))}</span>` : ""}
+                  ${card.deadline ? `<span>Deadline: ${escapeHtml(formatTaskDeadline(card.deadline, locale))}</span>` : ""}
                 </div>
                 ${subtasksHtml ? `<ul class="subtasks">${subtasksHtml}</ul>` : ""}
               </article>`;
@@ -713,7 +736,7 @@ export function exportWorkspaceToPdfPrint(
   const notesHtml =
     noteNodes.length > 0
       ? `<section class="section">
-          <h2>Catatan &amp; Poin Kanvas</h2>
+          <h2>${isId ? "Catatan &amp; Poin Kanvas" : "Canvas Notes &amp; Highlights"}</h2>
           <div class="notes-grid">
             ${noteNodes
               .map(
@@ -728,20 +751,22 @@ export function exportWorkspaceToPdfPrint(
   const docsHtml =
     docNodes.length > 0
       ? `<section class="section">
-          <h2>Dokumen Referensi</h2>
+          <h2>${isId ? "Dokumen Referensi" : "Reference Documents"}</h2>
           <ul class="docs-list">
             ${docNodes
-              .map(
-                (doc) =>
-                  `<li><strong>${escapeHtml(doc.payload.fileName)}</strong> — ${formatDocTypeLabel(doc.payload.docType)} (${doc.payload.pageCount} halaman)</li>`,
-              )
+              .map((doc) => {
+                const pageLabel = isId
+                  ? `${doc.payload.pageCount} halaman`
+                  : `${doc.payload.pageCount} ${doc.payload.pageCount === 1 ? "page" : "pages"}`;
+                return `<li><strong>${escapeHtml(doc.payload.fileName)}</strong> — ${formatDocTypeLabel(doc.payload.docType, locale)} (${pageLabel})</li>`;
+              })
               .join("")}
           </ul>
         </section>`
       : "";
 
   const html = `<!doctype html>
-<html lang="id">
+<html lang="${locale}">
 <head>
   <meta charset="utf-8" />
   <title>${escapeHtml(title.trim() || "SpaceKarsa")}</title>
@@ -828,11 +853,11 @@ export function exportWorkspaceToPdfPrint(
 </head>
 <body>
   <header>
-    <h1>${escapeHtml(title.trim() || "Kanvas SpaceKarsa")}</h1>
+    <h1>${escapeHtml(title.trim() || (isId ? "Kanvas SpaceKarsa" : "SpaceKarsa Canvas"))}</h1>
     <div class="meta">
-      SpaceKarsa · Diekspor ${escapeHtml(formatExportTimestampWib())} WIB${
+      SpaceKarsa · ${isId ? "Diekspor" : "Exported"} ${escapeHtml(formatExportTimestamp(locale))} WIB${
         members.length > 0
-          ? ` · Anggota: ${escapeHtml(members.map((m) => m.name).join(", "))}`
+          ? ` · ${isId ? "Anggota" : "Members"}: ${escapeHtml(members.map((m) => m.name).join(", "))}`
           : ""
       }
     </div>
@@ -840,8 +865,8 @@ export function exportWorkspaceToPdfPrint(
   ${
     canvasDataUrl
       ? `<section class="section">
-          <h2>Visual Kanvas</h2>
-          <div class="snapshot"><img src="${canvasDataUrl}" alt="Visual Kanvas" /></div>
+          <h2>${isId ? "Visual Kanvas" : "Canvas Snapshot"}</h2>
+          <div class="snapshot"><img src="${canvasDataUrl}" alt="${isId ? "Visual Kanvas" : "Canvas Snapshot"}" /></div>
         </section>`
       : ""
   }

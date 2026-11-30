@@ -3,6 +3,7 @@
 import { ArrowRight } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
+import { useI18n } from "@/lib/i18n/context";
 
 interface TryDemoButtonProps {
   label?: string;
@@ -18,11 +19,14 @@ interface GuestResponse {
 }
 
 export function TryDemoButton({
-  label = "Coba Mode Demo",
+  label,
   size = "lg",
   className = "",
 }: TryDemoButtonProps) {
+  const { t } = useI18n();
   const [isLoading, setIsLoading] = useState(false);
+
+  const buttonLabel = label ?? t("Try Demo Mode", "Coba Mode Demo");
 
   async function handleTryDemo() {
     setIsLoading(true);
@@ -62,7 +66,9 @@ export function TryDemoButton({
       disabled={isLoading}
       className={className}
     >
-      <span>{isLoading ? "Menyiapkan kanvas..." : label}</span>
+      <span>
+        {isLoading ? t("Preparing canvas...", "Menyiapkan kanvas...") : buttonLabel}
+      </span>
       <ArrowRight className="h-4 w-4" />
     </Button>
   );

@@ -3,9 +3,10 @@
 import { FileText, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/Button";
+import { useI18n } from "@/lib/i18n/context";
 import {
   DOCUMENT_TYPES,
-  DOCUMENT_TYPE_LABELS,
+  getDocumentTypeLabel,
   type DocumentTypeValue,
 } from "../documents.constants";
 
@@ -31,6 +32,7 @@ export function DocumentUploadDialog({
   onCancel,
   onConfirm,
 }: DocumentUploadDialogProps) {
+  const { locale, t } = useI18n();
   const [docType, setDocType] = useState<DocumentTypeValue>("material");
 
   useEffect(() => {
@@ -59,7 +61,7 @@ export function DocumentUploadDialog({
               id="upload-dialog-title"
               className="text-base font-semibold text-zinc-900"
             >
-              Unggah ke kanvas
+              {t("Upload to canvas", "Unggah ke kanvas")}
             </h2>
             <div className="mt-2 flex items-center gap-2.5 text-sm">
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-zinc-200 bg-zinc-50 text-zinc-600">
@@ -77,7 +79,7 @@ export function DocumentUploadDialog({
             type="button"
             onClick={onCancel}
             disabled={isUploading}
-            aria-label="Tutup dialog"
+            aria-label={t("Close dialog", "Tutup dialog")}
             className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <X className="h-4 w-4" />
@@ -86,10 +88,10 @@ export function DocumentUploadDialog({
 
         <fieldset className="mt-5 space-y-2" disabled={isUploading}>
           <legend className="text-xs font-medium text-zinc-700">
-            Dokumen ini adalah
+            {t("Document category", "Dokumen ini adalah")}
           </legend>
           {DOCUMENT_TYPES.map((type) => {
-            const option = DOCUMENT_TYPE_LABELS[type];
+            const option = getDocumentTypeLabel(type, locale);
             const isSelected = docType === type;
             return (
               <label
@@ -132,14 +134,16 @@ export function DocumentUploadDialog({
 
         <div className="mt-5 flex items-center justify-end gap-2">
           <Button variant="secondary" onClick={onCancel} disabled={isUploading}>
-            Batal
+            {t("Cancel", "Batal")}
           </Button>
           <Button
             variant="primary"
             onClick={() => onConfirm(docType)}
             disabled={isUploading}
           >
-            {isUploading ? "Mengekstrak teks..." : "Unggah"}
+            {isUploading
+              ? t("Extracting text...", "Mengekstrak teks...")
+              : t("Upload", "Unggah")}
           </Button>
         </div>
       </div>

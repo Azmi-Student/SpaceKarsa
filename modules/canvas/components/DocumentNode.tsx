@@ -9,7 +9,8 @@ import {
   Wand2,
 } from "lucide-react";
 import { useState, type PointerEvent } from "react";
-import { DOCUMENT_TYPE_LABELS } from "@/modules/documents/documents.constants";
+import { useI18n } from "@/lib/i18n/context";
+import { getDocumentTypeLabel } from "@/modules/documents/documents.constants";
 import type { CanvasElementItem, DocumentPayload } from "../canvas.schema";
 
 interface DocumentNodeProps {
@@ -37,9 +38,10 @@ export function DocumentNode({
   onGenerateTask,
   onDelete,
 }: DocumentNodeProps) {
+  const { locale, t } = useI18n();
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const fileUrl = `/api/workspaces/${workspaceId}/documents/${payload.documentId}/file`;
-  const typeLabel = DOCUMENT_TYPE_LABELS[payload.docType].label;
+  const typeLabel = getDocumentTypeLabel(payload.docType, locale).label;
   const hasText = payload.chunkCount > 0;
 
   return (
@@ -87,9 +89,14 @@ export function DocumentNode({
             </p>
             <p className="mt-0.5 text-xs tabular-nums text-zinc-500">
               {payload.fileKind === "pdf"
-                ? `${payload.pageCount} halaman`
-                : "File teks"}
-              {hasText ? ` · ${payload.chunkCount} bagian terindeks` : ""}
+                ? t(`${payload.pageCount} pages`, `${payload.pageCount} halaman`)
+                : t("Text file", "File teks")}
+              {hasText
+                ? t(
+                    ` · ${payload.chunkCount} chunks indexed`,
+                    ` · ${payload.chunkCount} bagian terindeks`,
+                  )
+                : ""}
             </p>
           </div>
         </div>
@@ -106,13 +113,18 @@ export function DocumentNode({
           </span>
 
           {hasText ? (
-            <span className="text-[11px] text-emerald-700">Teks terbaca</span>
+            <span className="text-[11px] text-emerald-700">
+              {t("Text extracted", "Teks terbaca")}
+            </span>
           ) : (
             <span
-              title="Tidak ada teks yang bisa dibaca. Mungkin file ini berupa hasil scan gambar."
+              title={t(
+                "No readable text found. This file may be an image-only scan.",
+                "Tidak ada teks yang bisa dibaca. Mungkin file ini berupa hasil scan gambar.",
+              )}
               className="text-[11px] text-amber-700"
             >
-              Tidak ada teks
+              {t("No text found", "Tidak ada teks")}
             </span>
           )}
         </div>
@@ -129,7 +141,7 @@ export function DocumentNode({
               className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-medium text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-900"
             >
               <ExternalLink className="h-3.5 w-3.5" />
-              <span>Buka</span>
+              <span>{t("Open", "Buka")}</span>
             </a>
 
             {hasText && isInteractive && (
@@ -137,7 +149,10 @@ export function DocumentNode({
                 type="button"
                 onClick={onGenerateTask}
                 disabled={isGeneratingTask}
-                title="Ekstrak isi dokumen menjadi Actionable Task Card via Karsa AI"
+                title={t(
+                  "Extract this document into an Actionable Task Card with Karsa AI",
+                  "Ekstrak isi dokumen menjadi Actionable Task Card via Karsa AI",
+                )}
                 className={`inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg px-2.5 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
                   payload.docType === "task"
                     ? "bg-indigo-600 text-white hover:bg-indigo-700"
@@ -149,7 +164,11 @@ export function DocumentNode({
                 ) : (
                   <Wand2 className="h-3.5 w-3.5" />
                 )}
-                <span>{isGeneratingTask ? "Proses..." : "Buat Task"}</span>
+                <span>
+                  {isGeneratingTask
+                    ? t("Working...", "Proses...")
+                    : t("Create Task", "Buat Task")}
+                </span>
               </button>
             )}
           </div>
@@ -162,22 +181,22 @@ export function DocumentNode({
                   onClick={onDelete}
                   className="h-8 cursor-pointer rounded-lg bg-red-600 px-2.5 text-xs font-medium text-white transition-colors hover:bg-red-700"
                 >
-                  Hapus
+                  {t("Delete", "Hapus")}
                 </button>
                 <button
                   type="button"
                   onClick={() => setConfirmingDelete(false)}
                   className="h-8 cursor-pointer rounded-lg px-2.5 text-xs font-medium text-zinc-600 transition-colors hover:bg-zinc-100"
                 >
-                  Batal
+                  {t("Cancel", "Batal")}
                 </button>
               </div>
             ) : (
               <button
                 type="button"
                 onClick={() => setConfirmingDelete(true)}
-                title="Hapus dokumen dari kanvas"
-                aria-label="Hapus dokumen"
+                title={t("Remove document from canvas", "Hapus dokumen dari kanvas")}
+                aria-label={t("Remove document", "Hapus dokumen")}
                 className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-zinc-400 transition-colors hover:bg-red-50 hover:text-red-600"
               >
                 <Trash2 className="h-3.5 w-3.5" />

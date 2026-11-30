@@ -88,13 +88,16 @@ export async function loginWithEmail(input: LoginInput) {
   return establishUserSession(user, input.callbackUrl);
 }
 
-export async function loginAsGuest(input: GuestLoginInput) {
+export async function loginAsGuest(
+  input: GuestLoginInput,
+  locale: "en" | "id" = "en",
+) {
   const displayName = input.name ?? generateGuestDisplayName();
   const user = await createGuestUser(displayName);
 
   const safeCallback = sanitizeCallbackUrl(input.callbackUrl);
   if (!safeCallback.startsWith("/join/")) {
-    await createGuestDemoWorkspace(user.id, user.name);
+    await createGuestDemoWorkspace(user.id, user.name, locale);
   }
 
   return establishUserSession(user, input.callbackUrl);

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
+import { useI18n } from "@/lib/i18n/context";
 import type { DocumentTypeValue } from "../documents.constants";
 import type { DocumentItem } from "../documents.schema";
 
@@ -15,6 +16,7 @@ interface UploadApiResponse {
 }
 
 export function useDocumentUpload(workspaceId: string) {
+  const { t } = useI18n();
   const [isUploading, setIsUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -40,19 +42,27 @@ export function useDocumentUpload(workspaceId: string) {
         const body = (await response.json()) as UploadApiResponse;
 
         if (!response.ok || !body.ok || !body.data) {
-          setError(body.error?.message ?? "Gagal mengunggah dokumen.");
+          setError(
+            body.error?.message ??
+              t("Failed to upload document.", "Gagal mengunggah dokumen."),
+          );
           return null;
         }
 
         return body.data.document;
       } catch {
-        setError("Koneksi bermasalah saat mengunggah dokumen.");
+        setError(
+          t(
+            "Connection error while uploading document.",
+            "Koneksi bermasalah saat mengunggah dokumen.",
+          ),
+        );
         return null;
       } finally {
         setIsUploading(false);
       }
     },
-    [workspaceId],
+    [t, workspaceId],
   );
 
   return { upload, isUploading, error, clearError };

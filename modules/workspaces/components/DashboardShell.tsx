@@ -4,8 +4,10 @@ import {
   ArrowUpDown,
   Check,
   CheckSquare,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   Clock,
   FolderKanban,
   LayoutGrid,
@@ -29,10 +31,12 @@ import {
 import { BrandMark } from "@/components/ui/BrandMark";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { LanguageSwitcher } from "@/components/ui/LanguageSwitcher";
 import { getUserInitials } from "@/lib/format";
+import { useI18n } from "@/lib/i18n/context";
 import type { SessionUser } from "@/modules/auth/auth.schema";
 import { LogoutButton } from "@/modules/auth/components/LogoutButton";
-import { CANVAS_TEMPLATE_LIST } from "@/modules/canvas/canvas.templates";
+import { getCanvasTemplateList } from "@/modules/canvas/canvas.templates";
 import { TemplateThumbnail } from "@/modules/canvas/components/TemplateThumbnail";
 import type {
   WorkspaceSummary,
@@ -85,13 +89,20 @@ interface JoinApiResponse {
   };
 }
 
-const STARTER_TEMPLATES = CANVAS_TEMPLATE_LIST;
-
 export function DashboardShell({
   user,
   initialWorkspaces,
 }: DashboardShellProps) {
   const router = useRouter();
+  const { locale, t } = useI18n();
+  const starterTemplates = useMemo(
+    () => getCanvasTemplateList(locale),
+    [locale],
+  );
+  const [showAllEmptyTemplates, setShowAllEmptyTemplates] = useState(false);
+  const visibleEmptyTemplates = showAllEmptyTemplates
+    ? starterTemplates
+    : starterTemplates.slice(0, 4);
   const [workspaces, setWorkspaces] =
     useState<WorkspaceSummary[]>(initialWorkspaces);
   const isFetchingWorkspacesRef = useRef(false);
@@ -166,6 +177,7 @@ export function DashboardShell({
     setActiveFilter(filter);
     void refreshWorkspaces();
   }
+
   const [activeFilter, setActiveFilter] = useState<WorkspaceFilter>("all");
   const [sortBy, setSortBy] = useState<WorkspaceSort>("updated");
   const [searchQuery, setSearchQuery] = useState("");
@@ -188,7 +200,31 @@ export function DashboardShell({
   const [creatingLabel, setCreatingLabel] = useState<string | null>(null);
   const [showAllTemplates, setShowAllTemplates] = useState(false);
   const templateStripRef = useRef<HTMLDivElement | null>(null);
+  const [stripScrollState, setStripScrollState] = useState({
+    canLeft: false,
+    canRight: true,
+  });
   const [isLeavingGuest, setIsLeavingGuest] = useState(false);
+  const [bannerError, setBannerError] = useState<string | null>(null);
+
+  const syncTemplateStripScroll = useCallback(() => {
+    const el = templateStripRef.current;
+    if (!el) return;
+    const canLeft = el.scrollLeft > 4;
+    const canRight = el.scrollLeft + el.clientWidth < el.scrollWidth - 4;
+    setStripScrollState((prev) =>
+      prev.canLeft === canLeft && prev.canRight === canRight
+        ? prev
+        : { canLeft, canRight },
+    );
+  }, []);
+
+  useEffect(() => {
+    if (showAllTemplates) return;
+    syncTemplateStripScroll();
+    window.addEventListener("resize", syncTemplateStripScroll);
+    return () => window.removeEventListener("resize", syncTemplateStripScroll);
+  }, [showAllTemplates, syncTemplateStripScroll, workspaces.length]);
 
   function scrollTemplateStrip(direction: -1 | 1) {
     templateStripRef.current?.scrollBy({
@@ -196,7 +232,6 @@ export function DashboardShell({
       behavior: "smooth",
     });
   }
-  const [bannerError, setBannerError] = useState<string | null>(null);
 
   async function handleSwitchFromGuest() {
     setIsLeavingGuest(true);
@@ -235,7 +270,7 @@ export function DashboardShell({
 
     return [...filtered].sort((a, b) => {
       if (sortBy === "title") {
-        return a.title.localeCompare(b.title, "id");
+        return a.title.localeCompare(b.title, locale === "id" ? "id" : "en");
       }
       if (sortBy === "oldest") {
         return (
@@ -244,7 +279,7 @@ export function DashboardShell({
       }
       return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
     });
-  }, [workspaces, activeFilter, searchQuery, sortBy]);
+  }, [workspaces, activeFilter, searchQuery, sortBy, locale]);
 
   async function createAndOpenWorkspace(
     title: string,
@@ -266,7 +301,10 @@ export function DashboardShell({
       const body = (await response.json()) as WorkspaceApiResponse;
 
       if (!response.ok || !body.ok || !body.data?.workspace) {
-        setBannerError(body.error?.message ?? "Gagal membuat kanvas baru.");
+        setBannerError(
+          body.error?.message ??
+            t("Failed to create canvas.", "Gagal membuat kanvas baru."),
+        );
         return;
       }
 
@@ -277,7 +315,12 @@ export function DashboardShell({
       setIsCreateModalOpen(false);
       router.push(`/workspace/${createdWorkspace.id}`);
     } catch {
-      setBannerError("Koneksi bermasalah saat membuat kanvas.");
+      setBannerError(
+        t(
+          "Connection error while creating canvas.",
+          "Koneksi bermasalah saat membuat kanvas.",
+        ),
+      );
     } finally {
       setCreatingLabel(null);
     }
@@ -286,8 +329,8 @@ export function DashboardShell({
   async function handleCreateFormSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const fallbackName =
-      STARTER_TEMPLATES.find((t) => t.id === selectedTemplate)?.defaultName ??
-      "Untitled Canvas";
+      starterTemplates.find((item) => item.id === selectedTemplate)
+        ?.defaultName ?? "Untitled Canvas";
     await createAndOpenWorkspace(
       newTitle.trim() || fallbackName,
       selectedTemplate,
@@ -383,8 +426,14 @@ export function DashboardShell({
       if (failedCount > 0) {
         setBannerError(
           failedCount === 1
-            ? "Gagal menghapus kanvas. Silakan coba lagi."
-            : `${failedCount} kanvas gagal dihapus. Silakan coba lagi.`,
+            ? t(
+                "Failed to delete canvas. Please try again.",
+                "Gagal menghapus kanvas. Silakan coba lagi.",
+              )
+            : t(
+                `${failedCount} canvases failed to delete. Please try again.`,
+                `${failedCount} kanvas gagal dihapus. Silakan coba lagi.`,
+              ),
         );
       }
 
@@ -416,7 +465,11 @@ export function DashboardShell({
 
       if (!response.ok || !body.ok || !body.data?.workspaceId) {
         setJoinError(
-          body.error?.message ?? "Share Link tidak valid atau tidak ditemukan.",
+          body.error?.message ??
+            t(
+              "Invalid Share Link or workspace not found.",
+              "Share Link tidak valid atau tidak ditemukan.",
+            ),
         );
         return;
       }
@@ -426,7 +479,12 @@ export function DashboardShell({
       router.push(`/workspace/${body.data.workspaceId}`);
       router.refresh();
     } catch {
-      setJoinError("Koneksi bermasalah saat bergabung ke kanvas.");
+      setJoinError(
+        t(
+          "Connection error while joining canvas.",
+          "Koneksi bermasalah saat bergabung ke kanvas.",
+        ),
+      );
     } finally {
       setIsJoining(false);
     }
@@ -442,7 +500,10 @@ export function DashboardShell({
     const body = (await response.json()) as WorkspaceApiResponse;
 
     if (!response.ok || !body.ok || !body.data?.workspace) {
-      setBannerError(body.error?.message ?? "Gagal mengubah nama kanvas.");
+      setBannerError(
+        body.error?.message ??
+          t("Failed to rename canvas.", "Gagal mengubah nama kanvas."),
+      );
       return;
     }
 
@@ -461,22 +522,22 @@ export function DashboardShell({
   }> = [
     {
       id: "all",
-      label: "Semua Kanvas",
-      shortLabel: "Semua",
+      label: t("All Canvases", "Semua Kanvas"),
+      shortLabel: t("All", "Semua"),
       count: counts.all,
       icon: LayoutGrid,
     },
     {
       id: "owned",
-      label: "Kanvas Saya",
-      shortLabel: "Milik Saya",
+      label: t("My Canvases", "Kanvas Saya"),
+      shortLabel: t("Mine", "Milik Saya"),
       count: counts.owned,
       icon: FolderKanban,
     },
     {
       id: "shared",
-      label: "Dibagikan ke Saya",
-      shortLabel: "Bersama",
+      label: t("Shared with Me", "Dibagikan ke Saya"),
+      shortLabel: t("Shared", "Bersama"),
       count: counts.shared,
       icon: Users,
     },
@@ -494,7 +555,8 @@ export function DashboardShell({
   );
 
   const activeHeading =
-    navItems.find((item) => item.id === activeFilter)?.label ?? "Semua Kanvas";
+    navItems.find((item) => item.id === activeFilter)?.label ??
+    t("All Canvases", "Semua Kanvas");
 
   return (
     <div className="flex min-h-dvh flex-1 overflow-x-clip bg-white">
@@ -505,7 +567,7 @@ export function DashboardShell({
             <div className="px-1.5 pt-0.5">
               <Link
                 href="/"
-                title="Kembali ke Beranda SpaceKarsa"
+                title={t("Back to SpaceKarsa Home", "Kembali ke Beranda SpaceKarsa")}
                 className="inline-flex rounded-lg transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600/30"
               >
                 <BrandMark showSubtitle size="sm" />
@@ -514,9 +576,12 @@ export function DashboardShell({
 
             <div className="space-y-1.5">
               <p className="px-2.5 text-xs font-medium text-zinc-400">
-                Ruang Kerja
+                {t("Workspaces", "Ruang Kerja")}
               </p>
-              <nav className="space-y-0.5" aria-label="Filter ruang kerja">
+              <nav
+                className="space-y-0.5"
+                aria-label={t("Workspace filter", "Filter ruang kerja")}
+              >
                 {navItems.map((item) => {
                   const Icon = item.icon;
                   const isActive = activeFilter === item.id;
@@ -557,11 +622,11 @@ export function DashboardShell({
             {recentWorkspaces.length > 0 && (
               <div className="space-y-1.5 border-t border-zinc-200/70 pt-4">
                 <p className="px-2.5 text-xs font-medium text-zinc-400">
-                  Terakhir dibuka
+                  {t("Recently opened", "Terakhir dibuka")}
                 </p>
                 <nav
                   className="space-y-0.5"
-                  aria-label="Kanvas terakhir dibuka"
+                  aria-label={t("Recently opened canvases", "Kanvas terakhir dibuka")}
                 >
                   {recentWorkspaces.map((workspace) => (
                     <Link
@@ -578,7 +643,14 @@ export function DashboardShell({
             )}
           </div>
 
-          <div className="border-t border-zinc-200/80 pt-3">
+          <div className="space-y-2.5 border-t border-zinc-200/80 pt-3">
+            <div className="flex items-center justify-between px-2">
+              <span className="text-[11px] font-medium text-zinc-400">
+                {t("Language", "Bahasa")}
+              </span>
+              <LanguageSwitcher compact />
+            </div>
+
             <div className="flex items-center justify-between gap-2 rounded-lg px-1.5 py-1">
               <div className="flex min-w-0 items-center gap-2.5">
                 {user.avatarUrl ? (
@@ -599,7 +671,7 @@ export function DashboardShell({
                     {user.name}
                   </p>
                   <p className="truncate text-xs text-zinc-500">
-                    {user.isGuest ? "Mode Demo" : user.email}
+                    {user.isGuest ? t("Demo Mode", "Mode Demo") : user.email}
                   </p>
                 </div>
               </div>
@@ -620,6 +692,7 @@ export function DashboardShell({
             <BrandMark size="sm" />
           </Link>
           <div className="flex items-center gap-2">
+            <LanguageSwitcher compact />
             <div className="flex items-center gap-2">
               {user.avatarUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -649,7 +722,11 @@ export function DashboardShell({
               {activeHeading}
             </h1>
             <span className="text-xs tabular-nums text-zinc-400">
-              {filteredWorkspaces.length} papan
+              {filteredWorkspaces.length}{" "}
+              {t(
+                filteredWorkspaces.length === 1 ? "board" : "boards",
+                "papan",
+              )}
             </span>
           </div>
 
@@ -662,7 +739,7 @@ export function DashboardShell({
                     type="search"
                     value={searchQuery}
                     onChange={(event) => setSearchQuery(event.target.value)}
-                    placeholder="Cari kanvas..."
+                    placeholder={t("Search canvases...", "Cari kanvas...")}
                     className="h-10 w-full rounded-lg border border-zinc-200 bg-zinc-50/70 pr-3 pl-9 text-sm text-zinc-900 placeholder:text-zinc-400 transition-colors focus:border-indigo-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-600/15 lg:h-9"
                   />
                 </div>
@@ -674,12 +751,12 @@ export function DashboardShell({
                     onChange={(event) =>
                       setSortBy(event.target.value as WorkspaceSort)
                     }
-                    aria-label="Urutkan kanvas"
+                    aria-label={t("Sort canvases", "Urutkan kanvas")}
                     className="h-10 cursor-pointer rounded-lg border border-zinc-200 bg-white pr-2.5 pl-8 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-50 focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-600/15 lg:h-9"
                   >
-                    <option value="updated">Terbaru</option>
-                    <option value="title">Nama A–Z</option>
-                    <option value="oldest">Terlama</option>
+                    <option value="updated">{t("Recent", "Terbaru")}</option>
+                    <option value="title">{t("Name A–Z", "Nama A–Z")}</option>
+                    <option value="oldest">{t("Oldest", "Terlama")}</option>
                   </select>
                 </div>
               </>
@@ -694,7 +771,11 @@ export function DashboardShell({
                 className="h-10 shrink-0 px-3 lg:h-9"
               >
                 <CheckSquare className="h-4 w-4" />
-                <span>{isSelectionMode ? "Selesai" : "Pilih"}</span>
+                <span>
+                  {isSelectionMode
+                    ? t("Done", "Selesai")
+                    : t("Select", "Pilih")}
+                </span>
               </Button>
             )}
 
@@ -709,7 +790,7 @@ export function DashboardShell({
               className="h-10 shrink-0 px-3 lg:h-9"
             >
               <Link2 className="h-4 w-4" />
-              <span>Gabung</span>
+              <span>{t("Join", "Gabung")}</span>
             </Button>
 
             <Button
@@ -720,7 +801,7 @@ export function DashboardShell({
               className="h-10 shrink-0 px-3.5 lg:h-9"
             >
               <Plus className="h-4 w-4" />
-              <span>Kanvas Baru</span>
+              <span>{t("New Canvas", "Kanvas Baru")}</span>
             </Button>
           </div>
         </header>
@@ -730,11 +811,12 @@ export function DashboardShell({
             <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-200/90 bg-zinc-50/90 px-4 py-3 text-xs text-zinc-600">
               <p className="leading-relaxed">
                 <span className="font-semibold text-zinc-900">
-                  Mode Demo (Guest)
+                  {t("Demo Mode (Guest)", "Mode Demo (Guest)")}
                 </span>{" "}
-                — kami sudah menyiapkan 1 kanvas contoh siap pakai. Daftar
-                gratis atau masuk dengan Google untuk menyimpan ruang belajar
-                permanen.
+                {t(
+                  "— we prepared 1 sample canvas ready to explore. Sign up free or continue with Google to save your study workspaces permanently.",
+                  "— kami sudah menyiapkan 1 kanvas contoh siap pakai. Daftar gratis atau masuk dengan Google untuk menyimpan ruang belajar permanen.",
+                )}
               </p>
               <Button
                 variant="secondary"
@@ -743,7 +825,9 @@ export function DashboardShell({
                 onClick={() => void handleSwitchFromGuest()}
                 className="h-8 shrink-0 px-3"
               >
-                {isLeavingGuest ? "Mengalihkan..." : "Daftar / Masuk"}
+                {isLeavingGuest
+                  ? t("Redirecting...", "Mengalihkan...")
+                  : t("Sign up / Sign in", "Daftar / Masuk")}
               </Button>
             </div>
           )}
@@ -758,7 +842,7 @@ export function DashboardShell({
                 type="button"
                 onClick={() => setBannerError(null)}
                 className="cursor-pointer rounded p-1 hover:bg-red-100"
-                aria-label="Tutup pesan error"
+                aria-label={t("Dismiss error", "Tutup pesan error")}
               >
                 <X className="h-4 w-4" />
               </button>
@@ -785,12 +869,15 @@ export function DashboardShell({
                   </span>
                   <span>
                     {allVisibleSelected
-                      ? "Batalkan semua"
-                      : `Pilih semua (${deletableVisibleIds.length})`}
+                      ? t("Deselect all", "Batalkan semua")
+                      : t(
+                          `Select all (${deletableVisibleIds.length})`,
+                          `Pilih semua (${deletableVisibleIds.length})`,
+                        )}
                   </span>
                 </button>
                 <span className="text-xs tabular-nums text-zinc-500">
-                  {selectedWorkspaceIds.length} dipilih
+                  {selectedWorkspaceIds.length} {t("selected", "dipilih")}
                 </span>
               </div>
 
@@ -805,7 +892,7 @@ export function DashboardShell({
               >
                 <Trash2 className="h-3.5 w-3.5" />
                 <span>
-                  Hapus Terpilih
+                  {t("Delete Selected", "Hapus Terpilih")}
                   {selectedWorkspaceIds.length > 0
                     ? ` (${selectedWorkspaceIds.length})`
                     : ""}
@@ -819,11 +906,13 @@ export function DashboardShell({
               {searchQuery.trim() ? (
                 <div className="mx-auto max-w-sm py-12 text-center">
                   <p className="text-base font-semibold text-zinc-900">
-                    Tidak ada kanvas yang cocok
+                    {t("No matching canvases", "Tidak ada kanvas yang cocok")}
                   </p>
                   <p className="mt-1.5 text-sm text-zinc-500">
-                    Coba kata kunci lain atau hapus pencarian untuk melihat
-                    semua papan.
+                    {t(
+                      "Try another keyword or clear your search to see all boards.",
+                      "Coba kata kunci lain atau hapus pencarian untuk melihat semua papan.",
+                    )}
                   </p>
                   <Button
                     variant="secondary"
@@ -831,17 +920,19 @@ export function DashboardShell({
                     onClick={() => setSearchQuery("")}
                     className="mt-4"
                   >
-                    Reset pencarian
+                    {t("Reset search", "Reset pencarian")}
                   </Button>
                 </div>
               ) : activeFilter === "shared" ? (
                 <div className="mx-auto max-w-sm py-12 text-center">
                   <p className="text-base font-semibold text-zinc-900">
-                    Belum ada kanvas bersama
+                    {t("No shared canvases yet", "Belum ada kanvas bersama")}
                   </p>
                   <p className="mt-1.5 text-sm text-zinc-500">
-                    Tempel Share Link dari teman kelompokmu untuk langsung
-                    bergabung ke papan mereka.
+                    {t(
+                      "Paste a Share Link from your teammates to join their study board right away.",
+                      "Tempel Share Link dari teman kelompokmu untuk langsung bergabung ke papan mereka.",
+                    )}
                   </p>
                   <Button
                     variant="secondary"
@@ -853,27 +944,67 @@ export function DashboardShell({
                     className="mt-4"
                   >
                     <Link2 className="h-4 w-4" />
-                    <span>Gabung via Share Link</span>
+                    <span>
+                      {t("Join via Share Link", "Gabung via Share Link")}
+                    </span>
                   </Button>
                 </div>
               ) : (
-                <div className="space-y-8">
-                  <div className="max-w-lg space-y-1.5">
-                    <h2 className="text-xl font-semibold tracking-tight text-zinc-900">
-                      Mulai ruang belajar pertamamu
-                    </h2>
-                    <p className="text-sm text-zinc-500">
-                      Pilih template cepat di bawah ini atau klik{" "}
-                      <span className="font-medium text-zinc-700">
-                        Kanvas Baru
-                      </span>{" "}
-                      untuk memberi judul sendiri.
-                    </p>
+                <div className="space-y-6">
+                  <div className="flex flex-wrap items-end justify-between gap-4">
+                    <div className="max-w-lg space-y-1.5">
+                      <h2 className="text-xl font-semibold tracking-tight text-zinc-900">
+                        {t(
+                          "Start your first study workspace",
+                          "Mulai ruang belajar pertamamu",
+                        )}
+                      </h2>
+                      <p className="text-sm text-zinc-500">
+                        {t(
+                          "Pick a starter template below or click ",
+                          "Pilih template awal di bawah ini atau klik ",
+                        )}
+                        <span className="font-medium text-zinc-700">
+                          {t("New Canvas", "Kanvas Baru")}
+                        </span>{" "}
+                        {t(
+                          "to name your board yourself.",
+                          "untuk memberi judul sendiri.",
+                        )}
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setShowAllEmptyTemplates((prev) => !prev)}
+                      aria-expanded={showAllEmptyTemplates}
+                      className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-700 transition-colors hover:border-zinc-300 hover:bg-zinc-50 hover:text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600/25"
+                    >
+                      <span>
+                        {showAllEmptyTemplates
+                          ? t("Show fewer", "Tampilkan ringkas")
+                          : t(
+                              `All templates (${starterTemplates.length})`,
+                              `Semua template (${starterTemplates.length})`,
+                            )}
+                      </span>
+                      {showAllEmptyTemplates ? (
+                        <ChevronUp className="h-3.5 w-3.5 text-zinc-400" />
+                      ) : (
+                        <ChevronDown className="h-3.5 w-3.5 text-zinc-400" />
+                      )}
+                    </button>
                   </div>
 
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                    {STARTER_TEMPLATES.map((template) => {
-                      const isThisLoading = creatingLabel === template.title;
+                  <div
+                    className={`grid grid-cols-1 gap-4 sm:grid-cols-2 ${
+                      showAllEmptyTemplates
+                        ? "lg:grid-cols-3"
+                        : "lg:grid-cols-4"
+                    }`}
+                  >
+                    {visibleEmptyTemplates.map((template) => {
+                      const isThisLoading = creatingLabel === template.id;
                       return (
                         <button
                           key={template.id}
@@ -883,7 +1014,7 @@ export function DashboardShell({
                             createAndOpenWorkspace(
                               template.defaultName,
                               template.id,
-                              template.title,
+                              template.id,
                             )
                           }
                           className="group flex cursor-pointer flex-col overflow-hidden rounded-xl border border-zinc-200/90 bg-white text-left transition-all duration-150 hover:-translate-y-0.5 hover:border-indigo-300 hover:shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600/25 disabled:cursor-not-allowed disabled:opacity-60"
@@ -892,10 +1023,10 @@ export function DashboardShell({
                           <div className="flex flex-1 flex-col p-3.5">
                             <span className="text-sm font-semibold text-zinc-900 group-hover:text-indigo-700">
                               {isThisLoading
-                                ? "Membuat kanvas..."
+                                ? t("Creating canvas...", "Membuat kanvas...")
                                 : template.title}
                             </span>
-                            <span className="mt-0.5 line-clamp-1 text-xs text-zinc-500">
+                            <span className="mt-1 line-clamp-2 text-xs leading-relaxed text-zinc-500">
                               {template.description}
                             </span>
                           </div>
@@ -907,35 +1038,45 @@ export function DashboardShell({
               )}
             </section>
           ) : (
-            <div className="space-y-6">
-              {/* FigJam-Style Quick-Start Template Gallery (visible when browsing own/all canvases) */}
+            <div className="space-y-7">
               {!isSelectionMode &&
                 !searchQuery.trim() &&
                 activeFilter !== "shared" && (
                   <section
-                    aria-label="Buat cepat dari template"
+                    aria-label={t(
+                      "Quick-start templates",
+                      "Buat cepat dari template",
+                    )}
                     className="space-y-2.5"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <h2 className="text-xs font-medium text-zinc-500">
-                        Mulai cepat dari template
+                        {t("Quick-start templates", "Mulai cepat dari template")}
                       </h2>
                       <div className="flex items-center gap-1.5">
                         {!showAllTemplates && (
                           <div className="hidden items-center gap-1 sm:flex">
                             <button
                               type="button"
+                              disabled={!stripScrollState.canLeft}
                               onClick={() => scrollTemplateStrip(-1)}
-                              aria-label="Geser template ke kiri"
-                              className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-zinc-200 bg-white text-zinc-500 transition-colors hover:bg-zinc-50 hover:text-zinc-900"
+                              aria-label={t(
+                                "Scroll templates left",
+                                "Geser template ke kiri",
+                              )}
+                              className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-zinc-200 bg-white text-zinc-500 transition-colors hover:bg-zinc-50 hover:text-zinc-900 disabled:cursor-default disabled:opacity-35"
                             >
                               <ChevronLeft className="h-3.5 w-3.5" />
                             </button>
                             <button
                               type="button"
+                              disabled={!stripScrollState.canRight}
                               onClick={() => scrollTemplateStrip(1)}
-                              aria-label="Geser template ke kanan"
-                              className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-zinc-200 bg-white text-zinc-500 transition-colors hover:bg-zinc-50 hover:text-zinc-900"
+                              aria-label={t(
+                                "Scroll templates right",
+                                "Geser template ke kanan",
+                              )}
+                              className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-zinc-200 bg-white text-zinc-500 transition-colors hover:bg-zinc-50 hover:text-zinc-900 disabled:cursor-default disabled:opacity-35"
                             >
                               <ChevronRight className="h-3.5 w-3.5" />
                             </button>
@@ -947,67 +1088,113 @@ export function DashboardShell({
                           className="h-7 cursor-pointer rounded-lg px-2 text-xs font-medium text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900"
                         >
                           {showAllTemplates
-                            ? "Ringkas"
-                            : `Lihat semua (${STARTER_TEMPLATES.length})`}
+                            ? t("Collapse", "Ringkas")
+                            : t(
+                                `Show all (${starterTemplates.length})`,
+                                `Lihat semua (${starterTemplates.length})`,
+                              )}
                         </button>
                       </div>
                     </div>
 
-                    <div
-                      ref={templateStripRef}
-                      className={
-                        showAllTemplates
-                          ? "grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
-                          : "flex items-stretch gap-3 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-                      }
-                    >
-                      {STARTER_TEMPLATES.map((template) => {
-                        const isThisLoading =
-                          creatingLabel === `quick-${template.id}`;
-                        return (
-                          <button
-                            key={template.id}
-                            type="button"
-                            disabled={isCreating}
-                            onClick={() =>
-                              createAndOpenWorkspace(
-                                template.defaultName,
-                                template.id,
-                                `quick-${template.id}`,
-                              )
-                            }
-                            className={`group flex cursor-pointer flex-col overflow-hidden rounded-xl border border-zinc-200/90 bg-white text-left transition-all duration-150 hover:-translate-y-0.5 hover:border-indigo-300 hover:shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600/25 disabled:cursor-not-allowed disabled:opacity-60 ${
-                              showAllTemplates ? "w-full" : "w-44 shrink-0"
-                            }`}
-                          >
-                            <TemplateThumbnail templateId={template.id} compact />
-                            <div className="px-2.5 py-2">
-                              <span className="block truncate text-xs font-medium text-zinc-800 group-hover:text-indigo-700">
-                                {isThisLoading ? "Membuat..." : template.title}
-                              </span>
-                            </div>
-                          </button>
-                        );
-                      })}
+                    <div className="relative">
+                      <div
+                        ref={templateStripRef}
+                        onScroll={syncTemplateStripScroll}
+                        className={
+                          showAllTemplates
+                            ? "grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
+                            : "flex items-stretch gap-3 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                        }
+                      >
+                        {starterTemplates.map((template) => {
+                          const isThisLoading =
+                            creatingLabel === `quick-${template.id}`;
+                          return (
+                            <button
+                              key={template.id}
+                              type="button"
+                              disabled={isCreating}
+                              title={template.title}
+                              onClick={() =>
+                                createAndOpenWorkspace(
+                                  template.defaultName,
+                                  template.id,
+                                  `quick-${template.id}`,
+                                )
+                              }
+                              className={`group flex cursor-pointer flex-col overflow-hidden rounded-xl border border-zinc-200/90 bg-white text-left transition-all duration-150 hover:-translate-y-0.5 hover:border-indigo-300 hover:shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600/25 disabled:cursor-not-allowed disabled:opacity-60 ${
+                                showAllTemplates ? "w-full" : "w-44 shrink-0"
+                              }`}
+                            >
+                              <TemplateThumbnail
+                                templateId={template.id}
+                                compact
+                              />
+                              <div className="px-2.5 py-2">
+                                <span className="block truncate text-xs font-medium text-zinc-800 group-hover:text-indigo-700">
+                                  {isThisLoading
+                                    ? t("Creating...", "Membuat...")
+                                    : template.title}
+                                </span>
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {!showAllTemplates && stripScrollState.canLeft && (
+                        <div
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-y-0 left-0 w-10 bg-gradient-to-r from-white via-white/75 to-transparent"
+                        />
+                      )}
+                      {!showAllTemplates && stripScrollState.canRight && (
+                        <div
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-y-0 right-0 w-14 bg-gradient-to-l from-white via-white/80 to-transparent"
+                        />
+                      )}
                     </div>
                   </section>
                 )}
 
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-                {filteredWorkspaces.map((workspace) => (
-                  <WorkspaceCard
-                    key={workspace.id}
-                    workspace={workspace}
-                    selectionMode={isSelectionMode}
-                    isSelected={selectedIdSet.has(workspace.id)}
-                    onToggleSelect={handleToggleSelectWorkspace}
-                    onRename={handleRenameWorkspace}
-                    onRequestDelete={(target) =>
-                      setPendingDeleteTargets([target])
-                    }
-                  />
-                ))}
-              </div>
+              <section
+                aria-label={t("Your canvases", "Kanvas kamu")}
+                className={
+                  !isSelectionMode &&
+                  !searchQuery.trim() &&
+                  activeFilter !== "shared"
+                    ? "space-y-3 border-t border-zinc-200/70 pt-6"
+                    : "space-y-3"
+                }
+              >
+                {!isSelectionMode &&
+                  !searchQuery.trim() &&
+                  activeFilter !== "shared" && (
+                    <h2 className="text-xs font-medium text-zinc-500">
+                      {activeFilter === "owned"
+                        ? t("My canvases", "Kanvas saya")
+                        : t("Your canvases", "Kanvas kamu")}
+                    </h2>
+                  )}
+
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+                  {filteredWorkspaces.map((workspace) => (
+                    <WorkspaceCard
+                      key={workspace.id}
+                      workspace={workspace}
+                      selectionMode={isSelectionMode}
+                      isSelected={selectedIdSet.has(workspace.id)}
+                      onToggleSelect={handleToggleSelectWorkspace}
+                      onRename={handleRenameWorkspace}
+                      onRequestDelete={(target) =>
+                        setPendingDeleteTargets([target])
+                      }
+                    />
+                  ))}
+                </div>
+              </section>
             </div>
           )}
         </main>
@@ -1015,7 +1202,7 @@ export function DashboardShell({
 
       {/* Mobile & Tablet Portrait Bottom Navbar (< 1024px) */}
       <nav
-        aria-label="Navigasi ruang kerja"
+        aria-label={t("Workspace navigation", "Navigasi ruang kerja")}
         className="fixed inset-x-0 bottom-0 z-30 border-t border-zinc-200/90 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xs lg:hidden"
       >
         <div className="mx-auto grid h-16 max-w-md grid-cols-3 px-2">
@@ -1063,19 +1250,22 @@ export function DashboardShell({
           <div className="animate-modal-in w-full max-w-md rounded-2xl border border-zinc-200 bg-white p-6 shadow-lg">
             <div className="flex items-center justify-between">
               <h2 className="text-base font-semibold text-zinc-900">
-                Buat Kanvas Baru
+                {t("Create New Canvas", "Buat Kanvas Baru")}
               </h2>
               <button
                 type="button"
                 onClick={() => setIsCreateModalOpen(false)}
                 className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
-                aria-label="Tutup modal"
+                aria-label={t("Close modal", "Tutup modal")}
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
             <p className="mt-1 text-sm text-zinc-500">
-              Beri judul sesuai mata kuliah atau tugas kelompokmu.
+              {t(
+                "Name it after your course or group project.",
+                "Beri judul sesuai mata kuliah atau tugas kelompokmu.",
+              )}
             </p>
 
             <form
@@ -1084,22 +1274,25 @@ export function DashboardShell({
             >
               <Input
                 id="new-workspace-title"
-                label="Judul kanvas"
+                label={t("Canvas title", "Judul kanvas")}
                 type="text"
                 autoFocus
                 maxLength={100}
                 value={newTitle}
                 onChange={(event) => setNewTitle(event.target.value)}
-                placeholder="Contoh: Tugas Besar Basis Data — Kelompok 3"
+                placeholder={t(
+                  "e.g., Database Systems Final Project — Group 3",
+                  "Contoh: Tugas Besar Basis Data — Kelompok 3",
+                )}
                 disabled={isCreating}
               />
 
               <div className="space-y-1.5">
                 <span className="block text-xs font-medium text-zinc-700">
-                  Template awal
+                  {t("Starter template", "Template awal")}
                 </span>
                 <div className="grid max-h-60 grid-cols-2 gap-2 overflow-y-auto pr-0.5 sm:grid-cols-3">
-                  {STARTER_TEMPLATES.map((template) => {
+                  {starterTemplates.map((template) => {
                     const isSelected = selectedTemplate === template.id;
                     return (
                       <button
@@ -1116,7 +1309,9 @@ export function DashboardShell({
                         <TemplateThumbnail templateId={template.id} compact />
                         <span
                           className={`truncate px-2 py-1.5 text-[11px] leading-tight font-medium ${
-                            isSelected ? "bg-indigo-50/60 text-indigo-900" : "text-zinc-700"
+                            isSelected
+                              ? "bg-indigo-50/60 text-indigo-900"
+                              : "text-zinc-700"
                           }`}
                         >
                           {template.title}
@@ -1134,7 +1329,7 @@ export function DashboardShell({
                   disabled={isCreating}
                   onClick={() => setIsCreateModalOpen(false)}
                 >
-                  Batal
+                  {t("Cancel", "Batal")}
                 </Button>
                 <Button
                   type="submit"
@@ -1143,8 +1338,8 @@ export function DashboardShell({
                   disabled={isCreating}
                 >
                   {creatingLabel === "modal"
-                    ? "Membuat..."
-                    : "Buat & Buka Kanvas"}
+                    ? t("Creating...", "Membuat...")
+                    : t("Create & Open Canvas", "Buat & Buka Kanvas")}
                 </Button>
               </div>
             </form>
@@ -1158,19 +1353,22 @@ export function DashboardShell({
           <div className="animate-modal-in w-full max-w-md rounded-2xl border border-zinc-200 bg-white p-6 shadow-lg">
             <div className="flex items-center justify-between">
               <h2 className="text-base font-semibold text-zinc-900">
-                Gabung ke Kanvas Tim
+                {t("Join Team Canvas", "Gabung ke Kanvas Tim")}
               </h2>
               <button
                 type="button"
                 onClick={() => setIsJoinModalOpen(false)}
                 className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
-                aria-label="Tutup modal gabung"
+                aria-label={t("Close join modal", "Tutup modal gabung")}
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
             <p className="mt-1 text-sm text-zinc-500">
-              Tempel Share Link atau kode token yang dibagikan teman kelompokmu.
+              {t(
+                "Paste a Share Link or invite token shared by your teammates.",
+                "Tempel Share Link atau kode token yang dibagikan teman kelompokmu.",
+              )}
             </p>
 
             <form
@@ -1179,7 +1377,7 @@ export function DashboardShell({
             >
               <Input
                 id="join-workspace-link"
-                label="Share Link atau kode token"
+                label={t("Share Link or token", "Share Link atau kode token")}
                 type="text"
                 autoFocus
                 required
@@ -1188,7 +1386,10 @@ export function DashboardShell({
                   setJoinLinkInput(event.target.value);
                   if (joinError) setJoinError(null);
                 }}
-                placeholder="Contoh: http://localhost:3000/join/abc123..."
+                placeholder={t(
+                  "e.g., http://localhost:3000/join/abc123...",
+                  "Contoh: http://localhost:3000/join/abc123...",
+                )}
                 disabled={isJoining}
               />
 
@@ -1208,7 +1409,7 @@ export function DashboardShell({
                   disabled={isJoining}
                   onClick={() => setIsJoinModalOpen(false)}
                 >
-                  Batal
+                  {t("Cancel", "Batal")}
                 </Button>
                 <Button
                   type="submit"
@@ -1216,7 +1417,9 @@ export function DashboardShell({
                   size="md"
                   disabled={isJoining || !joinLinkInput.trim()}
                 >
-                  {isJoining ? "Bergabung..." : "Gabung & Buka"}
+                  {isJoining
+                    ? t("Joining...", "Bergabung...")
+                    : t("Join & Open", "Gabung & Buka")}
                 </Button>
               </div>
             </form>
@@ -1244,27 +1447,38 @@ export function DashboardShell({
                     className="text-base font-semibold text-zinc-900"
                   >
                     {pendingDeleteTargets.length === 1
-                      ? "Hapus kanvas ini?"
-                      : `Hapus ${pendingDeleteTargets.length} kanvas terpilih?`}
+                      ? t("Delete this canvas?", "Hapus kanvas ini?")
+                      : t(
+                          `Delete ${pendingDeleteTargets.length} selected canvases?`,
+                          `Hapus ${pendingDeleteTargets.length} kanvas terpilih?`,
+                        )}
                   </h2>
                   <p className="mt-1 text-sm leading-relaxed text-zinc-500">
                     {pendingDeleteTargets.length === 1 ? (
                       <>
-                        Kanvas{" "}
+                        {t("Canvas ", "Kanvas ")}
                         <span className="font-medium text-zinc-800">
                           &ldquo;{pendingDeleteTargets[0].title}&rdquo;
                         </span>{" "}
-                        beserta seluruh catatan, dokumen PDF, dan kartu tugas di
-                        dalamnya akan dihapus permanen.
+                        {t(
+                          "and all of its notes, PDF documents, and task cards will be permanently deleted.",
+                          "beserta seluruh catatan, dokumen PDF, dan kartu tugas di dalamnya akan dihapus permanen.",
+                        )}
                       </>
                     ) : (
                       <>
-                        Seluruh catatan, dokumen PDF, dan kartu tugas di dalam{" "}
+                        {t(
+                          "All notes, PDF documents, and task cards inside these ",
+                          "Seluruh catatan, dokumen PDF, dan kartu tugas di dalam ",
+                        )}
                         <span className="font-medium text-zinc-800">
-                          {pendingDeleteTargets.length} kanvas
+                          {pendingDeleteTargets.length}{" "}
+                          {t("canvases", "kanvas")}
                         </span>{" "}
-                        tersebut akan dihapus permanen dan tidak bisa
-                        dikembalikan.
+                        {t(
+                          "will be permanently deleted and cannot be recovered.",
+                          "tersebut akan dihapus permanen dan tidak bisa dikembalikan.",
+                        )}
                       </>
                     )}
                   </p>
@@ -1276,7 +1490,7 @@ export function DashboardShell({
                 disabled={isDeletingWorkspaces}
                 onClick={() => setPendingDeleteTargets(null)}
                 className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 disabled:opacity-50"
-                aria-label="Tutup konfirmasi hapus"
+                aria-label={t("Close delete confirmation", "Tutup konfirmasi hapus")}
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1289,7 +1503,7 @@ export function DashboardShell({
                 disabled={isDeletingWorkspaces}
                 onClick={() => setPendingDeleteTargets(null)}
               >
-                Batal
+                {t("Cancel", "Batal")}
               </Button>
               <Button
                 variant="danger"
@@ -1298,10 +1512,13 @@ export function DashboardShell({
                 onClick={() => void handleConfirmDeletePopup()}
               >
                 {isDeletingWorkspaces
-                  ? "Menghapus..."
+                  ? t("Deleting...", "Menghapus...")
                   : pendingDeleteTargets.length === 1
-                    ? "Ya, Hapus Kanvas"
-                    : `Ya, Hapus (${pendingDeleteTargets.length})`}
+                    ? t("Yes, Delete Canvas", "Ya, Hapus Kanvas")
+                    : t(
+                        `Yes, Delete (${pendingDeleteTargets.length})`,
+                        `Ya, Hapus (${pendingDeleteTargets.length})`,
+                      )}
               </Button>
             </div>
           </div>

@@ -18,12 +18,17 @@ import {
   type MouseEvent as ReactMouseEvent,
 } from "react";
 import type { TaskStatus } from "@/generated/prisma/client";
+import { useI18n } from "@/lib/i18n/context";
 import type { WorkspaceMemberSummary } from "@/modules/workspaces/workspaces.schema";
 import type { TaskPatchPayload } from "../hooks/useTaskCards";
-import { TASK_STATUS_META, TASK_STATUS_ORDER } from "../tasks.presenter";
+import {
+  getTaskStatusLabel,
+  TASK_STATUS_META,
+  TASK_STATUS_ORDER,
+} from "../tasks.presenter";
 import type { TaskCardItem } from "../tasks.schema";
 import {
-  BOARD_TEMPLATE_LIST,
+  getBoardTemplateList,
   type BoardTemplateId,
 } from "../tasks.templates";
 import { BoardContextMenu } from "./BoardContextMenu";
@@ -70,6 +75,7 @@ function ColumnQuickAdd({
   onClose,
   onQuickCreate,
 }: ColumnQuickAddProps) {
+  const { locale, t } = useI18n();
   const [title, setTitle] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -102,7 +108,7 @@ function ColumnQuickAdd({
         className="mt-3 flex h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-dashed border-zinc-300 bg-white/70 text-xs font-medium text-zinc-600 transition-colors hover:border-indigo-300 hover:bg-white hover:text-indigo-700"
       >
         <Plus className="h-3.5 w-3.5" />
-        <span>Tambah tugas</span>
+        <span>{t("Add task", "Tambah tugas")}</span>
       </button>
     );
   }
@@ -124,12 +130,17 @@ function ColumnQuickAdd({
             onClose();
           }
         }}
-        placeholder={`Judul tugas di ${TASK_STATUS_META[status].label}...`}
+        placeholder={t(
+          `Task title in ${getTaskStatusLabel(status, locale)}...`,
+          `Judul tugas di ${getTaskStatusLabel(status, locale)}...`,
+        )}
         className="h-8 w-full rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-indigo-600 focus:bg-white focus:outline-none"
       />
       <div className="mt-2 flex items-center justify-between gap-2">
         <span className="truncate text-[10px] text-zinc-400">
-          {activeCourseTag ? `Tag: ${activeCourseTag}` : "Enter untuk simpan"}
+          {activeCourseTag
+            ? `Tag: ${activeCourseTag}`
+            : t("Press Enter to save", "Enter untuk simpan")}
         </span>
         <div className="flex shrink-0 items-center gap-1">
           <button
@@ -140,7 +151,7 @@ function ColumnQuickAdd({
             }}
             className="h-7 cursor-pointer rounded-md px-2 text-xs font-medium text-zinc-500 hover:bg-zinc-100"
           >
-            Batal
+            {t("Cancel", "Batal")}
           </button>
           <button
             type="submit"
@@ -148,7 +159,7 @@ function ColumnQuickAdd({
             className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-md bg-indigo-600 px-2.5 text-xs font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-40"
           >
             {isSubmitting && <Loader2 className="h-3 w-3 animate-spin" />}
-            <span>Tambah</span>
+            <span>{t("Add", "Tambah")}</span>
           </button>
         </div>
       </div>
@@ -171,6 +182,8 @@ export function TaskBoardView({
   onOpenManualTask,
   onOpenKarsaAi,
 }: TaskBoardViewProps) {
+  const { locale, t } = useI18n();
+  const boardTemplates = useMemo(() => getBoardTemplateList(locale), [locale]);
   const boardContainerRef = useRef<HTMLDivElement | null>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dragOverColumn, setDragOverColumn] = useState<TaskStatus | null>(null);
@@ -446,14 +459,17 @@ export function TaskBoardView({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-sm font-semibold text-zinc-900">
-              Papan Tugas Kelompok
+              {t("Group Task Board", "Papan Tugas Kelompok")}
             </h2>
             <p className="text-xs text-zinc-500 tabular-nums">
-              {filteredCards.length} kartu · {doneCount} selesai
+              {t(
+                `${filteredCards.length} ${filteredCards.length === 1 ? "card" : "cards"} · ${doneCount} done`,
+                `${filteredCards.length} kartu · ${doneCount} selesai`,
+              )}
               {overallChecklistPct !== null
                 ? ` · ${overallChecklistPct}% checklist`
                 : ""}
-              {readOnly ? " · Mode Hanya Lihat" : ""}
+              {readOnly ? t(" · View-Only Mode", " · Mode Hanya Lihat") : ""}
             </p>
           </div>
 
@@ -472,7 +488,7 @@ export function TaskBoardView({
                   ) : (
                     <LayoutTemplate className="h-3.5 w-3.5 text-zinc-500" />
                   )}
-                  <span>Template</span>
+                  <span>{t("Templates", "Template")}</span>
                 </button>
 
                 {isTemplateMenuOpen && (
@@ -484,10 +500,10 @@ export function TaskBoardView({
                     />
                     <div className="animate-modal-in absolute top-full right-0 z-30 mt-1.5 w-72 rounded-xl border border-zinc-200 bg-white p-2 shadow-md">
                       <p className="px-2 py-1 text-[11px] font-semibold text-zinc-500">
-                        Sisipkan Template Board
+                        {t("Insert Board Template", "Sisipkan Template Board")}
                       </p>
                       <div className="mt-1 space-y-1">
-                        {BOARD_TEMPLATE_LIST.map((tpl) => (
+                        {boardTemplates.map((tpl) => (
                           <button
                             key={tpl.id}
                             type="button"
@@ -505,7 +521,7 @@ export function TaskBoardView({
                               </span>
                             </span>
                             <span className="shrink-0 rounded-md bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-600 tabular-nums">
-                              {tpl.cardCount} kartu
+                              {t(`${tpl.cardCount} cards`, `${tpl.cardCount} kartu`)}
                             </span>
                           </button>
                         ))}
@@ -521,7 +537,7 @@ export function TaskBoardView({
                 className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 text-xs font-medium text-indigo-700 transition-colors hover:bg-indigo-100"
               >
                 <Wand2 className="h-3.5 w-3.5" />
-                <span>Buat via Karsa AI</span>
+                <span>{t("Generate with Karsa AI", "Buat via Karsa AI")}</span>
               </button>
               <button
                 type="button"
@@ -529,7 +545,7 @@ export function TaskBoardView({
                 className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-indigo-600 px-3 text-xs font-medium text-white transition-colors hover:bg-indigo-700"
               >
                 <Plus className="h-3.5 w-3.5" />
-                <span>Task Manual</span>
+                <span>{t("Manual Task", "Task Manual")}</span>
               </button>
             </div>
           )}
@@ -544,15 +560,18 @@ export function TaskBoardView({
                 type="text"
                 value={searchQuery}
                 onChange={(event) => setSearchQuery(event.target.value)}
-                placeholder="Cari tugas atau checklist..."
-                aria-label="Cari tugas di board"
+                placeholder={t(
+                  "Search tasks or checklists...",
+                  "Cari tugas atau checklist...",
+                )}
+                aria-label={t("Search tasks on board", "Cari tugas di board")}
                 className="h-8 w-full rounded-lg border border-zinc-200 bg-zinc-50 pr-7 pl-8 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-indigo-500 focus:bg-white focus:outline-none"
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery("")}
-                  aria-label="Hapus pencarian"
+                  aria-label={t("Clear search", "Hapus pencarian")}
                   className="absolute top-1/2 right-1.5 flex h-5 w-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded text-zinc-400 hover:bg-zinc-200/70 hover:text-zinc-700"
                 >
                   <X className="h-3 w-3" />
@@ -561,14 +580,16 @@ export function TaskBoardView({
             </div>
 
             <select
-              aria-label="Filter penanggung jawab"
+              aria-label={t("Filter by assignee", "Filter penanggung jawab")}
               value={selectedAssignee}
               onChange={(event) => setSelectedAssignee(event.target.value)}
               className="h-8 cursor-pointer rounded-lg border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-700 focus:border-indigo-500 focus:outline-none"
             >
-              <option value="all">Semua anggota</option>
-              <option value="mine">Tugas saya</option>
-              <option value="unassigned">Belum ada PJ</option>
+              <option value="all">{t("All members", "Semua anggota")}</option>
+              <option value="mine">{t("My tasks", "Tugas saya")}</option>
+              <option value="unassigned">
+                {t("Unassigned", "Belum ada PJ")}
+              </option>
               {assigneeOptions.map((name) => (
                 <option key={name} value={name}>
                   @{name}
@@ -577,17 +598,25 @@ export function TaskBoardView({
             </select>
 
             <select
-              aria-label="Urutkan kartu tugas"
+              aria-label={t("Sort task cards", "Urutkan kartu tugas")}
               value={sortMode}
               onChange={(event) =>
                 setSortMode(event.target.value as BoardSortMode)
               }
               className="h-8 cursor-pointer rounded-lg border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-700 focus:border-indigo-500 focus:outline-none"
             >
-              <option value="default">Urutan default</option>
-              <option value="deadline">Deadline terdekat</option>
-              <option value="progress">Progres terendah</option>
-              <option value="newest">Terbaru dibuat</option>
+              <option value="default">
+                {t("Default order", "Urutan default")}
+              </option>
+              <option value="deadline">
+                {t("Soonest deadline", "Deadline terdekat")}
+              </option>
+              <option value="progress">
+                {t("Lowest progress", "Progres terendah")}
+              </option>
+              <option value="newest">
+                {t("Newest first", "Terbaru dibuat")}
+              </option>
             </select>
 
             {courseTags.length > 0 && (
@@ -601,7 +630,7 @@ export function TaskBoardView({
                       : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200"
                   }`}
                 >
-                  Semua
+                  {t("All", "Semua")}
                 </button>
                 {courseTags.map((tag) => (
                   <button
@@ -626,7 +655,7 @@ export function TaskBoardView({
                 onClick={resetAllFilters}
                 className="h-7 cursor-pointer rounded-md px-2 text-xs font-medium text-zinc-500 hover:bg-zinc-100 hover:text-zinc-800"
               >
-                Reset filter
+                {t("Reset filters", "Reset filter")}
               </button>
             )}
           </div>
@@ -644,12 +673,18 @@ export function TaskBoardView({
           <div className="mx-auto mt-6 max-w-2xl space-y-6 sm:mt-10">
             <div className="rounded-2xl border border-dashed border-zinc-300 bg-white p-6 text-center sm:p-8">
               <h3 className="text-sm font-semibold text-zinc-900">
-                Belum ada kartu tugas di ruang kerja ini
+                {t(
+                  "No task cards in this workspace yet",
+                  "Belum ada kartu tugas di ruang kerja ini",
+                )}
               </h3>
               <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-zinc-500">
-                Buat kartu manual, minta{" "}
-                <span className="font-medium text-zinc-700">Karsa AI</span>{" "}
-                memecah soal &amp; dokumen, atau pilih template cepat di bawah.
+                {t("Create a manual card, ask ", "Buat kartu manual, minta ")}
+                <span className="font-medium text-zinc-700">Karsa AI</span>
+                {t(
+                  " to break down prompts & documents, or pick a quick starter template below.",
+                  " memecah soal & dokumen, atau pilih template cepat di bawah.",
+                )}
               </p>
               {!readOnly && (
                 <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
@@ -659,7 +694,7 @@ export function TaskBoardView({
                     className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 text-xs font-medium text-white transition-colors hover:bg-indigo-700"
                   >
                     <Wand2 className="h-3.5 w-3.5" />
-                    <span>Buka Karsa AI</span>
+                    <span>{t("Open Karsa AI", "Buka Karsa AI")}</span>
                   </button>
                   <button
                     type="button"
@@ -667,7 +702,7 @@ export function TaskBoardView({
                     className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3.5 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-50"
                   >
                     <Plus className="h-3.5 w-3.5" />
-                    <span>Tambah Manual</span>
+                    <span>{t("Add Manual Task", "Tambah Manual")}</span>
                   </button>
                 </div>
               )}
@@ -676,10 +711,13 @@ export function TaskBoardView({
             {!readOnly && (
               <div>
                 <p className="mb-2.5 text-xs font-medium text-zinc-500">
-                  Atau mulai cepat dari template board
+                  {t(
+                    "Or get started quickly with a board template",
+                    "Atau mulai cepat dari template board",
+                  )}
                 </p>
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                  {BOARD_TEMPLATE_LIST.map((tpl) => {
+                  {boardTemplates.map((tpl) => {
                     const isApplying = applyingTemplateId === tpl.id;
                     return (
                       <button
@@ -701,7 +739,7 @@ export function TaskBoardView({
                           </span>
                         </span>
                         <span className="shrink-0 rounded-md bg-zinc-100 px-2 py-0.5 text-[10px] font-medium text-zinc-600 tabular-nums">
-                          {tpl.cardCount} kartu
+                          {t(`${tpl.cardCount} cards`, `${tpl.cardCount} kartu`)}
                         </span>
                       </button>
                     );
@@ -713,24 +751,30 @@ export function TaskBoardView({
         ) : filteredCards.length === 0 ? (
           <div className="mx-auto mt-12 max-w-md rounded-2xl border border-dashed border-zinc-300 bg-white p-8 text-center">
             <h3 className="text-sm font-semibold text-zinc-900">
-              Tidak ada tugas yang cocok dengan filter
+              {t(
+                "No tasks match your current filters",
+                "Tidak ada tugas yang cocok dengan filter",
+              )}
             </h3>
             <p className="mt-1 text-xs text-zinc-500">
-              Coba ubah kata kunci pencarian atau reset filter anggota dan mata
-              kuliah.
+              {t(
+                "Try another search query or reset member and course filters.",
+                "Coba ubah kata kunci pencarian atau reset filter anggota dan mata kuliah.",
+              )}
             </p>
             <button
               type="button"
               onClick={resetAllFilters}
               className="mt-4 inline-flex h-8 cursor-pointer items-center rounded-lg border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
             >
-              Reset semua filter
+              {t("Reset all filters", "Reset semua filter")}
             </button>
           </div>
         ) : (
           <div className="mx-auto grid max-w-6xl grid-cols-1 gap-4 md:grid-cols-3">
             {columns.map(({ status, meta, cards }) => {
               const isDropTarget = dragOverColumn === status;
+              const colLabel = getTaskStatusLabel(status, locale);
               return (
                 <section
                   key={status}
@@ -752,7 +796,7 @@ export function TaskBoardView({
                         className={`h-2 w-2 rounded-full ${meta.dotClass}`}
                       />
                       <h3 className="text-xs font-semibold text-zinc-800">
-                        {meta.label}
+                        {colLabel}
                       </h3>
                     </div>
                     <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-medium text-zinc-600 ring-1 ring-zinc-200/80 tabular-nums">
@@ -763,7 +807,10 @@ export function TaskBoardView({
                   <div className="flex-1 space-y-2.5">
                     {cards.length === 0 ? (
                       <div className="flex h-24 items-center justify-center rounded-xl border border-dashed border-zinc-200/90 px-3 text-center text-xs text-zinc-400">
-                        Lepas kartu di sini untuk memindahkan ke {meta.label}
+                        {t(
+                          `Drop a card here to move it to ${colLabel}`,
+                          `Lepas kartu di sini untuk memindahkan ke ${colLabel}`,
+                        )}
                       </div>
                     ) : (
                       cards.map((card) => (

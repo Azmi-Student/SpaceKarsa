@@ -17,6 +17,7 @@ import {
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { getUserInitials } from "@/lib/format";
+import { useI18n } from "@/lib/i18n/context";
 import type {
   ShareableWorkspaceRole,
   WorkspaceMemberSummary,
@@ -56,12 +57,6 @@ interface ShareSettingsResponse {
   };
 }
 
-const ROLE_LABELS: Record<WorkspaceMemberSummary["accessRole"], string> = {
-  creator: "Pemilik",
-  collaborator: "Editor",
-  viewer: "Hanya Lihat",
-};
-
 export function ShareWorkspaceModal({
   workspace,
   currentUserId,
@@ -72,6 +67,7 @@ export function ShareWorkspaceModal({
   onMembersChange,
   onSelfLeave,
 }: ShareWorkspaceModalProps) {
+  const { t } = useI18n();
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteRole, setInviteRole] =
     useState<ShareableWorkspaceRole>("collaborator");
@@ -84,6 +80,12 @@ export function ShareWorkspaceModal({
     tone: "success" | "error";
     message: string;
   } | null>(null);
+
+  const roleLabels: Record<WorkspaceMemberSummary["accessRole"], string> = {
+    creator: t("Owner", "Pemilik"),
+    collaborator: "Editor",
+    viewer: t("View only", "Hanya Lihat"),
+  };
 
   const isCreator = workspace.accessRole === "creator";
   const shareUrl =
@@ -108,7 +110,9 @@ export function ShareWorkspaceModal({
       if (!response.ok || !body.ok || !body.data?.members) {
         setFeedback({
           tone: "error",
-          message: body.error?.message ?? "Gagal mengundang anggota.",
+          message:
+            body.error?.message ??
+            t("Failed to invite member.", "Gagal mengundang anggota."),
         });
         return;
       }
@@ -117,12 +121,18 @@ export function ShareWorkspaceModal({
       setInviteEmail("");
       setFeedback({
         tone: "success",
-        message: `${body.data.invitedName ?? email} berhasil ditambahkan sebagai ${ROLE_LABELS[inviteRole]}.`,
+        message: t(
+          `${body.data.invitedName ?? email} added as ${roleLabels[inviteRole]}.`,
+          `${body.data.invitedName ?? email} berhasil ditambahkan sebagai ${roleLabels[inviteRole]}.`,
+        ),
       });
     } catch {
       setFeedback({
         tone: "error",
-        message: "Koneksi bermasalah saat mengundang anggota.",
+        message: t(
+          "Connection error while inviting member.",
+          "Koneksi bermasalah saat mengundang anggota.",
+        ),
       });
     } finally {
       setIsInviting(false);
@@ -148,19 +158,30 @@ export function ShareWorkspaceModal({
       if (!response.ok || !body.ok || !body.data?.members) {
         setFeedback({
           tone: "error",
-          message: body.error?.message ?? "Gagal mengubah izin akses anggota.",
+          message:
+            body.error?.message ??
+            t(
+              "Failed to update member permission.",
+              "Gagal mengubah izin akses anggota.",
+            ),
         });
         return;
       }
       onMembersChange(body.data.members);
       setFeedback({
         tone: "success",
-        message: `Izin akses diubah menjadi ${ROLE_LABELS[nextRole]}.`,
+        message: t(
+          `Permission updated to ${roleLabels[nextRole]}.`,
+          `Izin akses diubah menjadi ${roleLabels[nextRole]}.`,
+        ),
       });
     } catch {
       setFeedback({
         tone: "error",
-        message: "Koneksi bermasalah saat mengubah izin akses.",
+        message: t(
+          "Connection error while updating permission.",
+          "Koneksi bermasalah saat mengubah izin akses.",
+        ),
       });
     } finally {
       setBusyMemberId(null);
@@ -179,7 +200,9 @@ export function ShareWorkspaceModal({
       if (!response.ok || !body.ok) {
         setFeedback({
           tone: "error",
-          message: body.error?.message ?? "Gagal mengeluarkan anggota.",
+          message:
+            body.error?.message ??
+            t("Failed to remove member.", "Gagal mengeluarkan anggota."),
         });
         return;
       }
@@ -191,13 +214,16 @@ export function ShareWorkspaceModal({
         onMembersChange(body.data.members);
         setFeedback({
           tone: "success",
-          message: "Akses anggota berhasil dicabut.",
+          message: t("Member access revoked.", "Akses anggota berhasil dicabut."),
         });
       }
     } catch {
       setFeedback({
         tone: "error",
-        message: "Koneksi bermasalah saat mencabut akses.",
+        message: t(
+          "Connection error while revoking access.",
+          "Koneksi bermasalah saat mencabut akses.",
+        ),
       });
     } finally {
       setBusyMemberId(null);
@@ -227,7 +253,9 @@ export function ShareWorkspaceModal({
       if (!response.ok || !body.ok || !body.data?.workspace) {
         setFeedback({
           tone: "error",
-          message: body.error?.message ?? "Gagal menyimpan pengaturan link.",
+          message:
+            body.error?.message ??
+            t("Failed to save link settings.", "Gagal menyimpan pengaturan link."),
         });
         return;
       }
@@ -236,13 +264,19 @@ export function ShareWorkspaceModal({
       if (patch.regenerateToken) {
         setFeedback({
           tone: "success",
-          message: "Link baru dibuat. Share Link lama otomatis tidak berlaku.",
+          message: t(
+            "New Share Link created. The previous link is now invalid.",
+            "Link baru dibuat. Share Link lama otomatis tidak berlaku.",
+          ),
         });
       }
     } catch {
       setFeedback({
         tone: "error",
-        message: "Koneksi bermasalah saat memperbarui pengaturan bagikan.",
+        message: t(
+          "Connection error while updating share settings.",
+          "Koneksi bermasalah saat memperbarui pengaturan bagikan.",
+        ),
       });
     } finally {
       setIsUpdatingSettings(false);
@@ -256,16 +290,24 @@ export function ShareWorkspaceModal({
       setCopiedLink(true);
       window.setTimeout(() => setCopiedLink(false), 2000);
     } catch {
-      window.prompt("Salin Share Link kolaborasi:", shareUrl);
+      window.prompt(
+        t("Copy collaboration Share Link:", "Salin Share Link kolaborasi:"),
+        shareUrl,
+      );
     }
   }
 
   function handleShareWhatsApp() {
-    const roleHint =
+    const message =
       workspace.linkShareRole === "viewer"
-        ? "melihat"
-        : "berkolaborasi di";
-    const message = `Yuk ${roleHint} kanvas "${workspace.title}" di SpaceKarsa:\n${shareUrl}`;
+        ? t(
+            `View "${workspace.title}" on SpaceKarsa:\n${shareUrl}`,
+            `Yuk melihat kanvas "${workspace.title}" di SpaceKarsa:\n${shareUrl}`,
+          )
+        : t(
+            `Join and collaborate on "${workspace.title}" in SpaceKarsa:\n${shareUrl}`,
+            `Yuk berkolaborasi di kanvas "${workspace.title}" di SpaceKarsa:\n${shareUrl}`,
+          );
     const waUrl = `https://wa.me/?text=${encodeURIComponent(message)}`;
     window.open(waUrl, "_blank", "noopener,noreferrer");
   }
@@ -290,16 +332,19 @@ export function ShareWorkspaceModal({
               id="share-workspace-title"
               className="truncate text-base font-semibold text-zinc-900"
             >
-              Bagikan &ldquo;{workspace.title}&rdquo;
+              {t("Share", "Bagikan")} &ldquo;{workspace.title}&rdquo;
             </h2>
             <p className="mt-0.5 text-xs text-zinc-500">
-              Undang anggota kelompok lewat email atau atur akses Share Link.
+              {t(
+                "Invite teammates by email or manage Share Link access.",
+                "Undang anggota kelompok lewat email atau atur akses Share Link.",
+              )}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Tutup dialog bagikan"
+            aria-label={t("Close share dialog", "Tutup dialog bagikan")}
             className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-700"
           >
             <X className="h-4 w-4" />
@@ -307,14 +352,13 @@ export function ShareWorkspaceModal({
         </div>
 
         <div className="flex-1 space-y-5 overflow-y-auto px-5 py-4">
-          {/* Invite by Email (Creator only) */}
           {isCreator && (
             <form onSubmit={handleInviteSubmit} className="space-y-2">
               <label
                 htmlFor="share-invite-email"
                 className="block text-xs font-medium text-zinc-700"
               >
-                Undang lewat email terdaftar
+                {t("Invite by registered email", "Undang lewat email terdaftar")}
               </label>
               <div className="flex flex-col gap-2 sm:flex-row">
                 <input
@@ -323,13 +367,13 @@ export function ShareWorkspaceModal({
                   required
                   value={inviteEmail}
                   onChange={(event) => setInviteEmail(event.target.value)}
-                  placeholder="teman@kampus.ac.id"
+                  placeholder={t("teammate@university.edu", "teman@kampus.ac.id")}
                   disabled={isInviting}
                   className="h-10 min-w-0 flex-1 rounded-lg border border-zinc-200 bg-white px-3 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-600/15 disabled:opacity-60"
                 />
                 <div className="flex items-center gap-2">
                   <select
-                    aria-label="Izin akses undangan"
+                    aria-label={t("Invite role", "Izin akses undangan")}
                     value={inviteRole}
                     onChange={(event) =>
                       setInviteRole(event.target.value as ShareableWorkspaceRole)
@@ -338,7 +382,7 @@ export function ShareWorkspaceModal({
                     className="h-10 cursor-pointer rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 text-xs font-medium text-zinc-700 focus:border-indigo-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-600/15"
                   >
                     <option value="collaborator">Editor</option>
-                    <option value="viewer">Hanya Lihat</option>
+                    <option value="viewer">{t("View only", "Hanya Lihat")}</option>
                   </select>
                   <Button
                     type="submit"
@@ -352,14 +396,13 @@ export function ShareWorkspaceModal({
                     ) : (
                       <UserPlus className="h-4 w-4" />
                     )}
-                    <span>Undang</span>
+                    <span>{t("Invite", "Undang")}</span>
                   </Button>
                 </div>
               </div>
             </form>
           )}
 
-          {/* Inline feedback banner */}
           {feedback && (
             <div
               role={feedback.tone === "error" ? "alert" : "status"}
@@ -373,11 +416,10 @@ export function ShareWorkspaceModal({
             </div>
           )}
 
-          {/* People with access */}
           <section className="space-y-2.5">
             <div className="flex items-center justify-between">
               <h3 className="text-xs font-semibold text-zinc-800">
-                Orang dengan akses ({members.length})
+                {t("People with access", "Orang dengan akses")} ({members.length})
               </h3>
             </div>
 
@@ -410,7 +452,7 @@ export function ShareWorkspaceModal({
                         )}
                         {isOnline && (
                           <span
-                            title="Online sekarang"
+                            title={t("Online now", "Online sekarang")}
                             className="absolute -right-0.5 -bottom-0.5 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-white"
                           />
                         )}
@@ -422,7 +464,7 @@ export function ShareWorkspaceModal({
                           </span>
                           {isSelf && (
                             <span className="shrink-0 rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-500">
-                              Kamu
+                              {t("You", "Kamu")}
                             </span>
                           )}
                         </div>
@@ -437,12 +479,15 @@ export function ShareWorkspaceModal({
                     <div className="flex shrink-0 items-center gap-1.5">
                       {isMemberOwner ? (
                         <span className="rounded-md bg-zinc-100 px-2 py-1 text-[11px] font-medium text-zinc-600">
-                          Pemilik
+                          {roleLabels.creator}
                         </span>
                       ) : isCreator ? (
                         <>
                           <select
-                            aria-label={`Ubah izin ${member.name}`}
+                            aria-label={t(
+                              `Change role for ${member.name}`,
+                              `Ubah izin ${member.name}`,
+                            )}
                             value={member.accessRole}
                             disabled={isRowBusy}
                             onChange={(event) =>
@@ -454,7 +499,9 @@ export function ShareWorkspaceModal({
                             className="h-8 cursor-pointer rounded-lg border border-zinc-200 bg-white px-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50 focus:border-indigo-600 focus:outline-none disabled:opacity-50"
                           >
                             <option value="collaborator">Editor</option>
-                            <option value="viewer">Hanya Lihat</option>
+                            <option value="viewer">
+                              {t("View only", "Hanya Lihat")}
+                            </option>
                           </select>
                           <button
                             type="button"
@@ -462,8 +509,14 @@ export function ShareWorkspaceModal({
                             onClick={() =>
                               void handleRemoveMember(member.userId)
                             }
-                            title={`Cabut akses ${member.name}`}
-                            aria-label={`Cabut akses ${member.name}`}
+                            title={t(
+                              `Remove ${member.name}`,
+                              `Cabut akses ${member.name}`,
+                            )}
+                            aria-label={t(
+                              `Remove ${member.name}`,
+                              `Cabut akses ${member.name}`,
+                            )}
                             className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-zinc-400 transition-colors hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
                           >
                             {isRowBusy ? (
@@ -485,7 +538,7 @@ export function ShareWorkspaceModal({
                             {member.accessRole === "viewer" && (
                               <Eye className="h-3 w-3" />
                             )}
-                            <span>{ROLE_LABELS[member.accessRole]}</span>
+                            <span>{roleLabels[member.accessRole]}</span>
                           </span>
                           {isSelf && (
                             <button
@@ -494,11 +547,14 @@ export function ShareWorkspaceModal({
                               onClick={() =>
                                 void handleRemoveMember(member.userId)
                               }
-                              title="Keluar dari kanvas ini"
+                              title={t(
+                                "Leave this canvas",
+                                "Keluar dari kanvas ini",
+                              )}
                               className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-zinc-200 px-2 text-xs font-medium text-zinc-600 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
                             >
                               <LogOut className="h-3.5 w-3.5" />
-                              <span>Keluar</span>
+                              <span>{t("Leave", "Keluar")}</span>
                             </button>
                           )}
                         </>
@@ -510,7 +566,6 @@ export function ShareWorkspaceModal({
             </ul>
           </section>
 
-          {/* General Access (Google Drive / Figma style) */}
           <section className="space-y-3 rounded-xl border border-zinc-200 bg-zinc-50/75 p-3.5">
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-start gap-2.5">
@@ -529,14 +584,23 @@ export function ShareWorkspaceModal({
                 </span>
                 <div className="min-w-0">
                   <p className="text-xs font-semibold text-zinc-900">
-                    Akses Umum
+                    {t("General access", "Akses Umum")}
                   </p>
                   <p className="mt-0.5 text-[11px] leading-relaxed text-zinc-500">
                     {workspace.linkShareEnabled
                       ? workspace.linkShareRole === "viewer"
-                        ? "Siapa saja yang memiliki link dapat melihat kanvas (Hanya Lihat)."
-                        : "Siapa saja yang memiliki link dapat bergabung & mengedit kanvas."
-                      : "Hanya anggota yang sudah diundang lewat email yang dapat mengakses."}
+                        ? t(
+                            "Anyone with the link can view this canvas (View only).",
+                            "Siapa saja yang memiliki link dapat melihat kanvas (Hanya Lihat).",
+                          )
+                        : t(
+                            "Anyone with the link can join and edit this canvas.",
+                            "Siapa saja yang memiliki link dapat bergabung & mengedit kanvas.",
+                          )
+                      : t(
+                          "Only invited members can access this canvas.",
+                          "Hanya anggota yang sudah diundang lewat email yang dapat mengakses.",
+                        )}
                   </p>
                 </div>
               </div>
@@ -545,7 +609,10 @@ export function ShareWorkspaceModal({
             {isCreator && (
               <div className="flex flex-wrap items-center gap-2 pt-0.5">
                 <select
-                  aria-label="Kebijakan akses Share Link"
+                  aria-label={t(
+                    "Share Link access policy",
+                    "Kebijakan akses Share Link",
+                  )}
                   value={workspace.linkShareEnabled ? "anyone" : "restricted"}
                   disabled={isUpdatingSettings}
                   onChange={(event) =>
@@ -555,13 +622,20 @@ export function ShareWorkspaceModal({
                   }
                   className="h-8 flex-1 cursor-pointer rounded-lg border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-800 focus:border-indigo-600 focus:outline-none disabled:opacity-50"
                 >
-                  <option value="anyone">Siapa saja dengan link</option>
-                  <option value="restricted">Dibatasi (hanya diundang)</option>
+                  <option value="anyone">
+                    {t("Anyone with the link", "Siapa saja dengan link")}
+                  </option>
+                  <option value="restricted">
+                    {t("Restricted (invited only)", "Dibatasi (hanya diundang)")}
+                  </option>
                 </select>
 
                 {workspace.linkShareEnabled && (
                   <select
-                    aria-label="Peran default untuk akses Share Link"
+                    aria-label={t(
+                      "Default role for Share Link",
+                      "Peran default untuk akses Share Link",
+                    )}
                     value={
                       workspace.linkShareRole === "viewer"
                         ? "viewer"
@@ -577,7 +651,9 @@ export function ShareWorkspaceModal({
                     className="h-8 cursor-pointer rounded-lg border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-800 focus:border-indigo-600 focus:outline-none disabled:opacity-50"
                   >
                     <option value="collaborator">Editor</option>
-                    <option value="viewer">Hanya Lihat</option>
+                    <option value="viewer">
+                      {t("View only", "Hanya Lihat")}
+                    </option>
                   </select>
                 )}
 
@@ -588,13 +664,16 @@ export function ShareWorkspaceModal({
                     onClick={() =>
                       void handleUpdateShareSettings({ regenerateToken: true })
                     }
-                    title="Buat Share Link baru dan nonaktifkan link lama"
+                    title={t(
+                      "Generate a new Share Link and revoke the old one",
+                      "Buat Share Link baru dan nonaktifkan link lama",
+                    )}
                     className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-900 disabled:opacity-50"
                   >
                     <RefreshCw
                       className={`h-3.5 w-3.5 ${isRegenerating ? "animate-spin" : ""}`}
                     />
-                    <span>Reset Link</span>
+                    <span>{t("Reset Link", "Reset Link")}</span>
                   </button>
                 )}
               </div>
@@ -602,7 +681,6 @@ export function ShareWorkspaceModal({
           </section>
         </div>
 
-        {/* Footer */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 bg-zinc-50/60 px-5 py-3.5">
           <div className="flex items-center gap-2">
             <Button
@@ -620,12 +698,12 @@ export function ShareWorkspaceModal({
               {copiedLink ? (
                 <>
                   <Check className="h-3.5 w-3.5" />
-                  <span>Link Tersalin</span>
+                  <span>{t("Link Copied", "Link Tersalin")}</span>
                 </>
               ) : (
                 <>
                   <Link2 className="h-3.5 w-3.5" />
-                  <span>Salin Link</span>
+                  <span>{t("Copy Link", "Salin Link")}</span>
                 </>
               )}
             </Button>
@@ -636,7 +714,10 @@ export function ShareWorkspaceModal({
                 variant="secondary"
                 size="sm"
                 onClick={handleShareWhatsApp}
-                title="Bagikan undangan ke WhatsApp"
+                title={t(
+                  "Share invite via WhatsApp",
+                  "Bagikan undangan ke WhatsApp",
+                )}
                 className="h-9"
               >
                 <MessageCircle className="h-3.5 w-3.5 text-emerald-600" />
@@ -652,7 +733,7 @@ export function ShareWorkspaceModal({
             onClick={onClose}
             className="h-9 px-4"
           >
-            Selesai
+            {t("Done", "Selesai")}
           </Button>
         </div>
       </div>

@@ -124,6 +124,7 @@ SpaceKarsa menggunakan **PostgreSQL standar (tanpa ekstensi eksternal)** yang di
 ## 6. Kebutuhan Non-Fungsional & Kepatuhan STACK 2026
 
 - **Desain Responsif (Desktop & Mobile):** Antarmuka *cardless* dan menu alat rata kiri pada Next.js dirancang adaptif untuk layar desktop maupun ponsel, memastikan fitur *Camera Scan* (OCR) praktis dipakai langsung dari HP mahasiswa.
+- **Antarmuka Bilingual (`EN` Default · `ID` Switchable):** Seluruh halaman, template, ekspor, dan output Karsa AI tampil dalam **Bahasa Inggris secara default** sesuai ketentuan presentasi kompetisi, dilengkapi tombol ganti bahasa `EN | ID` berbasis cookie (`spacekarsa_lang`) bagi pengguna yang memilih Bahasa Indonesia.
 - **Mitigasi Latensi Sinkronisasi:** Sesuai strategi MVP, payload WebSocket dibatasi hanya pada pembaruan koordinat kursor, perubahan teks, dan stroke coretan dasar untuk menekan risiko lag pada koneksi kampus.
 - **Kesiapan Build Docker & Prisma:** `Dockerfile` aplikasi Next.js menggunakan base image `node:20-slim` (bukan `alpine`) serta menjalankan `npx prisma generate` pada tahap build dan `npx prisma migrate deploy` saat start container agar bebas kendala kompatibilitas OpenSSL di VPS.
 - **Keamanan Data & Kredensial:** Seluruh kunci API (Gemini API Key, Google OAuth Secret, `DATABASE_URL` PostgreSQL) dikelola melalui environment variables (`.env`) pada Docker VPS dan dilarang keras di-commit ke repositori publik.

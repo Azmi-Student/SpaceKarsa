@@ -11,88 +11,136 @@ import { Suspense } from "react";
 import { CanvasPreview } from "@/components/landing/CanvasPreview";
 import { TryDemoButton } from "@/components/landing/TryDemoButton";
 import { BrandMark } from "@/components/ui/BrandMark";
+import { LanguageSwitcher } from "@/components/ui/LanguageSwitcher";
+import { getServerLocale } from "@/lib/i18n/server";
+import { createTranslator, type Locale } from "@/lib/i18n/types";
 import { getCurrentUser } from "@/modules/auth/auth.service";
 
-const CORE_CAPABILITIES = [
-  {
-    code: "Infinite Canvas",
-    title: "Papan tulis visual bergaya buku kuliah",
-    description:
-      "Pan dan zoom bebas di atas kertas kotak, garis buku, atau polos. Lengkapi catatan dengan coretan tangan, stabilo, sticky note, panah berlabel, dan 9 template belajar siap pakai.",
-    icon: Layers,
-  },
-  {
-    code: "Karsa AI",
-    title: "Ubah PDF, catatan, dan instruksi jadi rencana kerja",
-    description:
-      "Drop materi atau soal kuliah, lalu minta Karsa AI menyusun mindmap berpanah, merangkum isi papan, atau memecah instruksi menjadi kartu tugas terstruktur lengkap dengan checklist.",
-    icon: Wand2,
-  },
-  {
-    code: "Kanvas & Board",
-    title: "Sinkron dua arah antara Kanvas dan papan Kanban",
-    description:
-      "Beralih instan antara papan visual bebas dan tampilan Board 3 kolom (To Do, Proses, Selesai) dengan tenggat waktu, pembagian anggota, serta ekspor PNG, PDF, dan Markdown.",
-    icon: Columns3,
-  },
-  {
-    code: "Kolaborasi",
-    title: "Kerja kelompok real-time dengan kontrol akses penuh",
-    description:
-      "Lihat live cursor, pergerakan kartu, dan coretan teman secara langsung tanpa refresh. Undang lewat email atau Share Link dengan pengaturan peran Editor dan Hanya Lihat.",
-    icon: Users,
-  },
-] as const;
+function getCoreCapabilities(locale: Locale) {
+  const t = createTranslator(locale);
+  return [
+    {
+      code: "Infinite Canvas",
+      title: t(
+        "Visual whiteboard crafted like a study notebook",
+        "Papan tulis visual bergaya buku kuliah",
+      ),
+      description: t(
+        "Pan and zoom freely across engineering grid, ruled notebook, or plain paper. Sketch freely with pen, highlighter, sticky notes, labeled arrows, and 9 ready-to-use study templates.",
+        "Pan dan zoom bebas di atas kertas kotak, garis buku, atau polos. Lengkapi catatan dengan coretan tangan, stabilo, sticky note, panah berlabel, dan 9 template belajar siap pakai.",
+      ),
+      icon: Layers,
+    },
+    {
+      code: "Karsa AI",
+      title: t(
+        "Turn PDFs, notes, and prompts into structured action plans",
+        "Ubah PDF, catatan, dan instruksi jadi rencana kerja",
+      ),
+      description: t(
+        "Drop lecture slides or assignment briefs, then ask Karsa AI to build linked mindmaps, summarize your canvas, or break down instructions into Actionable Task Cards with checklists.",
+        "Drop materi atau soal kuliah, lalu minta Karsa AI menyusun mindmap berpanah, merangkum isi papan, atau memecah instruksi menjadi kartu tugas terstruktur lengkap dengan checklist.",
+      ),
+      icon: Wand2,
+    },
+    {
+      code: "Canvas & Board",
+      title: t(
+        "Two-way sync between Infinite Canvas and Kanban Board",
+        "Sinkron dua arah antara Kanvas dan papan Kanban",
+      ),
+      description: t(
+        "Switch seamlessly between a freeform visual board and a 3-column Kanban view (To Do, In Progress, Done) with deadlines, team assignees, and PNG, PDF, or Markdown export.",
+        "Beralih instan antara papan visual bebas dan tampilan Board 3 kolom (To Do, Proses, Selesai) dengan tenggat waktu, pembagian anggota, serta ekspor PNG, PDF, dan Markdown.",
+      ),
+      icon: Columns3,
+    },
+    {
+      code: "Collaboration",
+      title: t(
+        "Real-time group study with full access control",
+        "Kerja kelompok real-time dengan kontrol akses penuh",
+      ),
+      description: t(
+        "Watch live cursors, card drags, and ink strokes stream instantly without refreshing. Invite teammates by email or Share Link with granular Editor and View-Only roles.",
+        "Lihat live cursor, pergerakan kartu, dan coretan teman secara langsung tanpa refresh. Undang lewat email atau Share Link dengan pengaturan peran Editor dan Hanya Lihat.",
+      ),
+      icon: Users,
+    },
+  ] as const;
+}
 
-const WORKFLOW_STEPS = [
-  {
-    number: "01",
-    title: "Mulai dari template atau drop materi PDF",
-    description:
-      "Pilih salah satu dari 9 template kuliah (Mindmap, Cornell Notes, Flowchart, SWOT) atau jatuhkan file PDF/teks materi dan soal langsung ke ruang kerja.",
-  },
-  {
-    number: "02",
-    title: "Susun catatan & pecah tugas bersama Karsa AI",
-    description:
-      "Bangun peta konsep berpanah, ubah soal menjadi Actionable Task Card berisi sub-task dan tenggat waktu, lalu pantau progresnya di tampilan Kanvas maupun Board.",
-  },
-  {
-    number: "03",
-    title: "Kolaborasi live & ekspor hasil diskusi tim",
-    description:
-      "Bagikan lewat email atau Share Link, coret dan geser rencana kerja bersama secara real-time, lalu ekspor hasil akhir ke gambar PNG, PDF siap cetak, atau Markdown.",
-  },
-] as const;
+function getWorkflowSteps(locale: Locale) {
+  const t = createTranslator(locale);
+  return [
+    {
+      number: "01",
+      title: t(
+        "Start from a study template or drop PDF materials",
+        "Mulai dari template atau drop materi PDF",
+      ),
+      description: t(
+        "Pick from 9 academic templates (Mindmap, Cornell Notes, Flowchart, SWOT) or drop PDF/text lecture slides and assignments straight onto your workspace.",
+        "Pilih salah satu dari 9 template kuliah (Mindmap, Cornell Notes, Flowchart, SWOT) atau jatuhkan file PDF/teks materi dan soal langsung ke ruang kerja.",
+      ),
+    },
+    {
+      number: "02",
+      title: t(
+        "Organize notes & break down tasks with Karsa AI",
+        "Susun catatan & pecah tugas bersama Karsa AI",
+      ),
+      description: t(
+        "Map connected concepts with labeled arrows, turn briefs into Actionable Task Cards with subtasks and deadlines, and track progress across Canvas and Board views.",
+        "Bangun peta konsep berpanah, ubah soal menjadi Actionable Task Card berisi sub-task dan tenggat waktu, lalu pantau progresnya di tampilan Kanvas maupun Board.",
+      ),
+    },
+    {
+      number: "03",
+      title: t(
+        "Collaborate live & export team deliverables",
+        "Kolaborasi live & ekspor hasil diskusi tim",
+      ),
+      description: t(
+        "Share via email or Share Link, sketch and move plans together in real time, then export the finished work as 2x PNG images, print-ready PDF, or Markdown.",
+        "Bagikan lewat email atau Share Link, coret dan geser rencana kerja bersama secara real-time, lalu ekspor hasil akhir ke gambar PNG, PDF siap cetak, atau Markdown.",
+      ),
+    },
+  ] as const;
+}
 
-function GuestNavActions() {
+function GuestNavActions({ locale }: { locale: Locale }) {
+  const t = createTranslator(locale);
   return (
     <div className="flex items-center gap-2">
+      <LanguageSwitcher compact />
       <Link
         href="/login"
-        className="inline-flex h-9 items-center rounded-lg px-3.5 text-sm font-medium text-zinc-700 transition-colors hover:bg-zinc-100 hover:text-zinc-900"
+        className="inline-flex h-9 items-center rounded-lg px-3 text-sm font-medium text-zinc-700 transition-colors hover:bg-zinc-100 hover:text-zinc-900 sm:px-3.5"
       >
-        Masuk
+        {t("Sign in", "Masuk")}
       </Link>
       <Link
         href="/register"
-        className="inline-flex h-9 items-center rounded-lg bg-indigo-600 px-3.5 text-sm font-medium text-white transition-colors hover:bg-indigo-700"
+        className="inline-flex h-9 items-center rounded-lg bg-indigo-600 px-3 text-sm font-medium text-white transition-colors hover:bg-indigo-700 sm:px-3.5"
       >
-        Daftar
+        {t("Sign up", "Daftar")}
       </Link>
     </div>
   );
 }
 
-async function AdaptiveNavActions() {
+async function AdaptiveNavActions({ locale }: { locale: Locale }) {
   const user = await getCurrentUser();
+  const t = createTranslator(locale);
 
   if (!user) {
-    return <GuestNavActions />;
+    return <GuestNavActions locale={locale} />;
   }
 
   return (
-    <div className="flex items-center gap-3">
+    <div className="flex items-center gap-2.5 sm:gap-3">
+      <LanguageSwitcher compact />
       <span className="hidden max-w-[140px] truncate text-xs text-zinc-500 sm:inline">
         {user.name}
       </span>
@@ -100,14 +148,24 @@ async function AdaptiveNavActions() {
         href="/dashboard"
         className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 text-sm font-medium text-white transition-colors hover:bg-indigo-700"
       >
-        <span>Buka Dashboard</span>
+        <span>{t("Open Dashboard", "Buka Dashboard")}</span>
         <ArrowRight className="h-3.5 w-3.5" />
       </Link>
     </div>
   );
 }
 
-export default function HomePage() {
+function HomePageView({
+  locale,
+  isStaticShell = false,
+}: {
+  locale: Locale;
+  isStaticShell?: boolean;
+}) {
+  const t = createTranslator(locale);
+  const coreCapabilities = getCoreCapabilities(locale);
+  const workflowSteps = getWorkflowSteps(locale);
+
   return (
     <div className="flex min-h-dvh flex-1 flex-col bg-white text-zinc-900">
       {/* Top Navigation */}
@@ -121,26 +179,30 @@ export default function HomePage() {
           </Link>
 
           <nav
-            aria-label="Navigasi utama"
+            aria-label={t("Main navigation", "Navigasi utama")}
             className="hidden items-center gap-7 text-sm text-zinc-600 md:flex"
           >
             <a
               href="#fitur"
               className="transition-colors hover:text-zinc-900"
             >
-              Fitur
+              {t("Features", "Fitur")}
             </a>
             <a
               href="#alur-kerja"
               className="transition-colors hover:text-zinc-900"
             >
-              Cara Kerja
+              {t("How it works", "Cara Kerja")}
             </a>
           </nav>
 
-          <Suspense fallback={<GuestNavActions />}>
-            <AdaptiveNavActions />
-          </Suspense>
+          {isStaticShell ? (
+            <GuestNavActions locale={locale} />
+          ) : (
+            <Suspense fallback={<GuestNavActions locale={locale} />}>
+              <AdaptiveNavActions locale={locale} />
+            </Suspense>
+          )}
         </div>
       </header>
 
@@ -149,19 +211,22 @@ export default function HomePage() {
         <section className="mx-auto w-full max-w-6xl px-4 pt-28 pb-36 sm:px-6 sm:pt-44 sm:pb-52">
           <div className="animate-fade-up mx-auto max-w-3xl text-center">
             <h1 className="text-balance text-3xl font-semibold tracking-tight text-zinc-900 sm:text-5xl sm:leading-[1.1]">
-              Satu kanvas belajar untuk tugas, catatan, dan kerja kelompok
-              mahasiswa.
+              {t(
+                "One infinite study canvas for notes, tasks, and student teamwork.",
+                "Satu kanvas belajar untuk tugas, catatan, dan kerja kelompok mahasiswa.",
+              )}
             </h1>
 
             <p className="mx-auto mt-6 max-w-2xl text-pretty text-base leading-relaxed text-zinc-600 sm:text-lg">
-              Menyatukan papan tulis visual, papan tugas Kanban, dokumen kuliah,
-              dan Karsa AI dalam satu ruang kerja real-time — supaya tugas
-              kelompok selesai tanpa pindah-pindah aplikasi.
+              {t(
+                "Unite a visual whiteboard, Kanban task board, course documents, and Karsa AI in one real-time workspace — finish group projects without switching apps.",
+                "Menyatukan papan tulis visual, papan tugas Kanban, dokumen kuliah, dan Karsa AI dalam satu ruang kerja real-time — supaya tugas kelompok selesai tanpa pindah-pindah aplikasi.",
+              )}
             </p>
 
             <div className="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row">
               <TryDemoButton
-                label="Coba Mode Demo"
+                label={t("Try Demo Mode", "Coba Mode Demo")}
                 size="lg"
                 className="w-full px-6 sm:w-auto"
               />
@@ -169,14 +234,14 @@ export default function HomePage() {
                 href="/register"
                 className="inline-flex h-11 w-full items-center justify-center rounded-xl border border-zinc-200 bg-white px-6 text-sm font-medium text-zinc-800 transition-colors hover:bg-zinc-50 sm:w-auto"
               >
-                Buat Akun Gratis
+                {t("Create Free Account", "Buat Akun Gratis")}
               </Link>
             </div>
           </div>
 
           {/* Product Preview */}
           <div className="animate-fade-up-delay mt-28 sm:mt-36">
-            <CanvasPreview />
+            <CanvasPreview locale={locale} />
           </div>
         </section>
 
@@ -188,17 +253,21 @@ export default function HomePage() {
           <div className="mx-auto w-full max-w-6xl px-4 sm:px-6">
             <div className="max-w-xl">
               <h2 className="text-balance text-2xl font-semibold tracking-tight text-zinc-900 sm:text-3xl">
-                Dirancang khusus untuk ritme kuliah dan tugas kelompok.
+                {t(
+                  "Built for the rhythm of university coursework and group projects.",
+                  "Dirancang khusus untuk ritme kuliah dan tugas kelompok.",
+                )}
               </h2>
               <p className="mt-4 text-sm leading-relaxed text-zinc-600 sm:text-base">
-                Menggabungkan kebebasan visual papan tulis digital dengan
-                kerapian kartu tugas terstruktur, tanpa antarmuka yang penuh
-                gangguan.
+                {t(
+                  "Combines the spatial freedom of a digital whiteboard with structured task management in a calm, distraction-free interface.",
+                  "Menggabungkan kebebasan visual papan tulis digital dengan kerapian kartu tugas terstruktur, tanpa antarmuka yang penuh gangguan.",
+                )}
               </p>
             </div>
 
             <div className="mt-24 grid grid-cols-1 gap-x-16 gap-y-16 border-t border-zinc-200/80 pt-20 md:grid-cols-2">
-              {CORE_CAPABILITIES.map((item) => {
+              {coreCapabilities.map((item) => {
                 const Icon = item.icon;
                 return (
                   <div key={item.code} className="flex items-start gap-4">
@@ -229,18 +298,25 @@ export default function HomePage() {
             <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
               <div className="max-w-xl">
                 <h2 className="text-balance text-2xl font-semibold tracking-tight text-zinc-900 sm:text-3xl">
-                  Dari slide kuliah dan diskusi kelompok ke papan kerja yang
-                  rapi dalam hitungan detik.
+                  {t(
+                    "From lecture slides and study sessions to an organized workspace in seconds.",
+                    "Dari slide kuliah dan diskusi kelompok ke papan kerja yang rapi dalam hitungan detik.",
+                  )}
                 </h2>
               </div>
               <span className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-500">
                 <FileUp className="h-3.5 w-3.5 text-zinc-400" />
-                <span>Referensi selalu berdasar dokumen di ruang kerjamu</span>
+                <span>
+                  {t(
+                    "Always grounded in your workspace documents",
+                    "Referensi selalu berdasar dokumen di ruang kerjamu",
+                  )}
+                </span>
               </span>
             </div>
 
             <div className="mt-24 grid grid-cols-1 gap-14 md:grid-cols-3">
-              {WORKFLOW_STEPS.map((step) => (
+              {workflowSteps.map((step) => (
                 <div
                   key={step.number}
                   className="border-t border-zinc-200 pt-8"
@@ -265,16 +341,21 @@ export default function HomePage() {
           <div className="mx-auto flex w-full max-w-6xl flex-col items-start justify-between gap-6 px-4 sm:px-6 md:flex-row md:items-center">
             <div className="max-w-xl">
               <h2 className="text-balance text-xl font-semibold tracking-tight text-zinc-900 sm:text-2xl">
-                Siap merapikan tugas kuliah dan diskusi kelompokmu?
+                {t(
+                  "Ready to organize your coursework and group projects?",
+                  "Siap merapikan tugas kuliah dan diskusi kelompokmu?",
+                )}
               </h2>
               <p className="mt-1.5 text-sm text-zinc-600">
-                Langsung masuk lewat Mode Demo tanpa registrasi, atau buat akun
-                untuk menyimpan semua kanvas belajarmu.
+                {t(
+                  "Jump right in with Demo Mode without signing up, or create an account to save all your study canvases.",
+                  "Langsung masuk lewat Mode Demo tanpa registrasi, atau buat akun untuk menyimpan semua kanvas belajarmu.",
+                )}
               </p>
             </div>
             <div className="flex w-full flex-col gap-2.5 sm:w-auto sm:flex-row">
               <TryDemoButton
-                label="Buka SpaceKarsa"
+                label={t("Open SpaceKarsa", "Buka SpaceKarsa")}
                 size="md"
                 className="w-full px-5 sm:w-auto"
               />
@@ -282,7 +363,7 @@ export default function HomePage() {
                 href="/register"
                 className="inline-flex h-10 w-full items-center justify-center rounded-xl border border-zinc-200 bg-white px-5 text-sm font-medium text-zinc-800 transition-colors hover:bg-zinc-50 sm:w-auto"
               >
-                Daftar Akun
+                {t("Sign up", "Daftar Akun")}
               </Link>
             </div>
           </div>
@@ -294,10 +375,26 @@ export default function HomePage() {
         <div className="mx-auto flex w-full max-w-6xl flex-col items-start justify-between gap-4 px-4 py-12 sm:flex-row sm:items-center sm:px-6">
           <BrandMark size="sm" />
           <p className="text-xs text-zinc-500">
-            SpaceKarsa · STACK 2026 GDGoC ITB — Tim polindra goes to itb
+            {t(
+              "SpaceKarsa · STACK 2026 GDGoC ITB — Team polindra goes to itb",
+              "SpaceKarsa · STACK 2026 GDGoC ITB — Tim polindra goes to itb",
+            )}
           </p>
         </div>
       </footer>
     </div>
+  );
+}
+
+async function LocalizedHomePage() {
+  const locale = await getServerLocale();
+  return <HomePageView locale={locale} />;
+}
+
+export default function HomePage() {
+  return (
+    <Suspense fallback={<HomePageView locale="en" isStaticShell />}>
+      <LocalizedHomePage />
+    </Suspense>
   );
 }

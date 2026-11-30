@@ -4,6 +4,7 @@ import { ListChecks, X } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { useI18n } from "@/lib/i18n/context";
 import type { TaskSubtask } from "../tasks.schema";
 
 interface ManualTaskDialogProps {
@@ -24,6 +25,7 @@ export function ManualTaskDialog({
   onClose,
   onCreateManual,
 }: ManualTaskDialogProps) {
+  const { t } = useI18n();
   const [title, setTitle] = useState("");
   const [courseTag, setCourseTag] = useState("");
   const [deadline, setDeadline] = useState("");
@@ -83,10 +85,13 @@ export function ManualTaskDialog({
                 id="manual-task-dialog-title"
                 className="text-sm font-semibold text-zinc-900"
               >
-                Buat Kartu Tugas
+                {t("Create Task Card", "Buat Kartu Tugas")}
               </h2>
               <p className="text-xs text-zinc-500">
-                Susun checklist tugas & tenggat langsung di kanvas.
+                {t(
+                  "Organize task checklists and deadlines right on your canvas.",
+                  "Susun checklist tugas & tenggat langsung di kanvas.",
+                )}
               </p>
             </div>
           </div>
@@ -94,7 +99,7 @@ export function ManualTaskDialog({
             type="button"
             onClick={onClose}
             disabled={isSubmitting}
-            aria-label="Tutup dialog"
+            aria-label={t("Close dialog", "Tutup dialog")}
             className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-700 disabled:opacity-50"
           >
             <X className="h-4 w-4" />
@@ -104,32 +109,35 @@ export function ManualTaskDialog({
         <form onSubmit={handleSubmit} className="mt-4 space-y-3.5">
           <Input
             id="manual-task-title"
-            label="Judul tugas"
+            label={t("Task title", "Judul tugas")}
             type="text"
             required
             autoFocus
             maxLength={160}
             value={title}
             onChange={(event) => setTitle(event.target.value)}
-            placeholder="Contoh: Normalisasi Skema 3NF & ERD"
+            placeholder={t(
+              "e.g. 3NF Schema Normalization & ERD",
+              "Contoh: Normalisasi Skema 3NF & ERD",
+            )}
             disabled={isSubmitting}
           />
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Input
               id="manual-task-course"
-              label="Mata kuliah (opsional)"
+              label={t("Course (optional)", "Mata kuliah (opsional)")}
               type="text"
               maxLength={60}
               value={courseTag}
               onChange={(event) => setCourseTag(event.target.value)}
-              placeholder="Contoh: Basis Data"
+              placeholder={t("e.g. Database Systems", "Contoh: Basis Data")}
               disabled={isSubmitting}
             />
 
             <Input
               id="manual-task-deadline"
-              label="Tenggat waktu (opsional)"
+              label={t("Deadline (optional)", "Tenggat waktu (opsional)")}
               type="datetime-local"
               value={deadline}
               onChange={(event) => setDeadline(event.target.value)}
@@ -142,9 +150,9 @@ export function ManualTaskDialog({
               htmlFor="manual-task-subtasks"
               className="block text-xs font-medium text-zinc-700"
             >
-              Daftar sub-task{" "}
+              {t("Subtask checklist", "Daftar sub-task")}{" "}
               <span className="font-normal text-zinc-400">
-                (opsional, 1 baris per item)
+                {t("(optional, 1 line per item)", "(opsional, 1 baris per item)")}
               </span>
             </label>
             <textarea
@@ -154,9 +162,10 @@ export function ManualTaskDialog({
               value={subtasksRaw}
               onChange={(event) => setSubtasksRaw(event.target.value)}
               disabled={isSubmitting}
-              placeholder={
-                "Identifikasi entitas & primary key\nUrai ketergantungan fungsional (2NF)\nHilangkan ketergantungan transitif (3NF)"
-              }
+              placeholder={t(
+                "Identify entities & primary keys\nResolve functional dependencies (2NF)\nRemove transitive dependencies (3NF)",
+                "Identifikasi entitas & primary key\nUrai ketergantungan fungsional (2NF)\nHilangkan ketergantungan transitif (3NF)",
+              )}
               className="w-full resize-none rounded-xl border border-zinc-200 bg-zinc-50/70 p-3 text-sm text-zinc-900 placeholder:text-zinc-400 transition-colors focus:border-indigo-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-600/15 disabled:opacity-60"
             />
           </div>
@@ -176,14 +185,16 @@ export function ManualTaskDialog({
               onClick={onClose}
               disabled={isSubmitting}
             >
-              Batal
+              {t("Cancel", "Batal")}
             </Button>
             <Button
               type="submit"
               variant="primary"
               disabled={isSubmitting || !title.trim()}
             >
-              {isSubmitting ? "Menyimpan..." : "Simpan Task Card"}
+              {isSubmitting
+                ? t("Saving...", "Menyimpan...")
+                : t("Save Task Card", "Simpan Task Card")}
             </Button>
           </div>
         </form>

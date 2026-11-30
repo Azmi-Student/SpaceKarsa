@@ -13,9 +13,11 @@ import {
   Wand2,
 } from "lucide-react";
 import type { TaskStatus } from "@/generated/prisma/client";
+import { useI18n } from "@/lib/i18n/context";
 import type { TaskPatchPayload } from "../hooks/useTaskCards";
 import {
   deriveStatusFromSubtasks,
+  getTaskStatusLabel,
   TASK_STATUS_META,
   TASK_STATUS_ORDER,
 } from "../tasks.presenter";
@@ -60,10 +62,12 @@ export function BoardContextMenu({
   onResetFilters,
   onClose,
 }: BoardContextMenuProps) {
+  const { locale, t } = useI18n();
+
   return (
     <div
       role="menu"
-      aria-label="Menu konteks board"
+      aria-label={t("Board context menu", "Menu konteks board")}
       onPointerDown={(event) => event.stopPropagation()}
       onContextMenu={(event) => event.preventDefault()}
       style={{ left: x, top: y }}
@@ -86,7 +90,7 @@ export function BoardContextMenu({
               className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-left font-medium text-zinc-700 transition-colors hover:bg-zinc-100 hover:text-zinc-900"
             >
               <Pencil className="h-3.5 w-3.5 text-zinc-500" />
-              <span>Edit detail tugas</span>
+              <span>{t("Edit task details", "Edit detail tugas")}</span>
             </button>
           )}
 
@@ -94,7 +98,7 @@ export function BoardContextMenu({
             <>
               <div className="my-1 h-px bg-zinc-100" />
               <p className="px-2.5 py-0.5 text-[10px] font-medium text-zinc-400">
-                Pindah kolom
+                {t("Move column", "Pindah kolom")}
               </p>
               {TASK_STATUS_ORDER.filter((opt) => opt !== contextCard.status).map(
                 (targetStatus) => (
@@ -111,7 +115,10 @@ export function BoardContextMenu({
                     <span
                       className={`h-2 w-2 rounded-full ${TASK_STATUS_META[targetStatus].dotClass}`}
                     />
-                    <span>Pindah ke {TASK_STATUS_META[targetStatus].label}</span>
+                    <span>
+                      {t("Move to", "Pindah ke")}{" "}
+                      {getTaskStatusLabel(targetStatus, locale)}
+                    </span>
                   </button>
                 ),
               )}
@@ -147,8 +154,11 @@ export function BoardContextMenu({
                     <CheckCheck className="h-3.5 w-3.5 text-emerald-600" />
                     <span>
                       {allDone
-                        ? "Reset semua checklist"
-                        : "Tandai semua checklist selesai"}
+                        ? t("Reset all checklists", "Reset semua checklist")
+                        : t(
+                            "Mark all checklists done",
+                            "Tandai semua checklist selesai",
+                          )}
                     </span>
                   </button>
                 );
@@ -168,7 +178,7 @@ export function BoardContextMenu({
             className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-left font-medium text-zinc-700 transition-colors hover:bg-zinc-100 hover:text-zinc-900"
           >
             <Crosshair className="h-3.5 w-3.5 text-indigo-600" />
-            <span>Lihat posisi di Kanvas</span>
+            <span>{t("Locate on Canvas", "Lihat posisi di Kanvas")}</span>
           </button>
 
           {!readOnly && (
@@ -183,7 +193,7 @@ export function BoardContextMenu({
                 className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-left font-medium text-zinc-700 transition-colors hover:bg-zinc-100 hover:text-zinc-900"
               >
                 <Copy className="h-3.5 w-3.5 text-zinc-500" />
-                <span>Duplikat kartu</span>
+                <span>{t("Duplicate card", "Duplikat kartu")}</span>
               </button>
 
               <div className="my-1 h-px bg-zinc-100" />
@@ -198,7 +208,7 @@ export function BoardContextMenu({
                 className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-left font-medium text-red-600 transition-colors hover:bg-red-50"
               >
                 <Trash2 className="h-3.5 w-3.5" />
-                <span>Hapus kartu</span>
+                <span>{t("Delete card", "Hapus kartu")}</span>
               </button>
             </>
           )}
@@ -216,7 +226,10 @@ export function BoardContextMenu({
               className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-left font-medium text-zinc-700 transition-colors hover:bg-zinc-100 hover:text-zinc-900"
             >
               <Plus className="h-3.5 w-3.5 text-indigo-600" />
-              <span>Tambah tugas di {TASK_STATUS_META[columnStatus].label}</span>
+              <span>
+                {t("Add task in", "Tambah tugas di")}{" "}
+                {getTaskStatusLabel(columnStatus, locale)}
+              </span>
             </button>
           )}
 
@@ -230,7 +243,7 @@ export function BoardContextMenu({
             className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-left font-medium text-zinc-700 transition-colors hover:bg-zinc-100 hover:text-zinc-900"
           >
             <ListChecks className="h-3.5 w-3.5 text-zinc-500" />
-            <span>Tambah Task Manual</span>
+            <span>{t("Add Manual Task", "Tambah Task Manual")}</span>
           </button>
 
           <button
@@ -243,7 +256,7 @@ export function BoardContextMenu({
             className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-left font-medium text-indigo-700 transition-colors hover:bg-indigo-50"
           >
             <Wand2 className="h-3.5 w-3.5 text-indigo-600" />
-            <span>Buat tugas via Karsa AI</span>
+            <span>{t("Generate via Karsa AI", "Buat tugas via Karsa AI")}</span>
           </button>
 
           <button
@@ -256,7 +269,7 @@ export function BoardContextMenu({
             className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-left font-medium text-zinc-700 transition-colors hover:bg-zinc-100 hover:text-zinc-900"
           >
             <LayoutTemplate className="h-3.5 w-3.5 text-zinc-500" />
-            <span>Sisipkan Template Board</span>
+            <span>{t("Insert Board Template", "Sisipkan Template Board")}</span>
           </button>
 
           {hasActiveFilter && (
@@ -272,7 +285,7 @@ export function BoardContextMenu({
                 className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-left font-medium text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-900"
               >
                 <RotateCcw className="h-3.5 w-3.5 text-zinc-500" />
-                <span>Reset semua filter</span>
+                <span>{t("Reset all filters", "Reset semua filter")}</span>
               </button>
             </>
           )}

@@ -25,7 +25,7 @@ Dokumen spesifikasi lengkap tersedia di [`PRD.md`](./PRD.md) (MVP v1.2) dan pela
 | **AUTH-01** | Google OAuth 2.0 | Selesai | Login 1-klik akun Google (OAuth 2.0 Authorization Code + PKCE + CSRF state) yang otomatis menarik nama, email, dan foto profil Google. |
 | **AUTH-02** | Guest / Demo Mode | Selesai | Masuk instan 1-klik dengan auto-seed kanvas demo siap pakai (*Demo SpaceKarsa — Cloud Computing*), plus autentikasi Email & Password. |
 | **AUTH-03** | Session & Link Redirect | Selesai | Sesi HTTP-only cookie bertanda tangan HMAC-SHA256 + redirect otomatis ke kanvas tujuan setelah login lewat Share Link (`/join/[token]`). |
-| **CORE-01** | Workspace Dashboard | Selesai | 9 template kuliah dengan mini-preview SVG visual + strip galeri horizontal, *Live SVG Mini-Preview* kanvas, *auto-fetch* tanpa refresh, sidebar `Terakhir dibuka`, cari/urutkan, gabung via link/token, rename, hapus tunggal/massal, dan kontrol bagikan ala Figma/Drive. |
+| **CORE-01** | Workspace Dashboard | Selesai | Antarmuka **Bilingual (`EN` default · `ID` switchable)**, 9 template kuliah dengan mini-preview SVG (empty state ringkas 4 kartu + *All templates* & strip *Quick-start* dengan *soft fade*), *Live SVG Mini-Preview* kanvas, *auto-fetch* tanpa refresh, sidebar `Recently opened`, cari/urutkan, gabung via link/token, rename, hapus tunggal/massal, dan kontrol bagikan ala Figma/Drive. |
 | **CORE-02** | Responsive Infinite Canvas | Selesai | Kanvas tak terbatas dengan 3 pola kertas kuliah (*Kotak*, *Garis Buku*, *Polos*), pan 2D trackpad & zoom (`20%–300%`, cubit 2 jari / `Ctrl+Scroll`), Select/Marquee, Coret, Stabilo 3 ketebalan, Penghapus (`Semua` / `Coretan Saja` + hapus massal), **27 gaya Panah auto-snap berlabel**, Teks berformat, 3 model Sticky Note (*Klasik*, *Kartu*, *Pil*) + Color Picker bebas, paste clipboard (`Ctrl+V`), ekspor **PNG 2x / PDF / Markdown**, dan mode *Read-Only* (`Viewer`). |
 | **CORE-03** | Smart Document Drop | Selesai (Dasar) | Upload / drag-and-drop / paste PDF, `.txt`, dan `.md` (mode *Materi Kuliah* & *Soal Tugas*) dengan ekstraksi teks per halaman ke `document_chunks`, pratinjau file, serta tombol klip langsung di Karsa AI. |
 | **CORE-05** | Actionable Task Card & Karsa AI | Selesai | **Karsa AI** (*Gemini Interactions API `gemini-3.5-flash-lite`*, Structured JSON Output) sadar isi kanvas & tampilan aktif (*Kanvas* / *Board Kanban 3 Kolom*) untuk membuat mindmap berpanah, merangkum kanvas, dan memecah dokumen/catatan jadi Task Card berdeadline WIB (`+07:00`) + *assignee* `@Nama`; dilengkapi **Board Kanban penuh** (4 Template Board, quick-add per kolom, edit/assign inline, cari/filter/sortir, & menu klik kanan kustom). |
@@ -62,7 +62,7 @@ modules/        # Modul domain (auth, workspaces, canvas, documents, tasks, ai, 
     components/       # Komponen UI khusus domain
     hooks/            # Client hooks khusus domain
 components/     # Komponen UI reusable & landing page
-lib/            # Utilitas inti (prisma, env, auth-session, realtime-token, storage, document-parser, ai/gemini)
+lib/            # Utilitas inti (prisma, env, i18n, auth-session, realtime-token, storage, document-parser, ai/gemini)
 server/         # Server Socket.io real-time (realtime.ts)
 scripts/        # Launcher single-command dev (dev.mjs: Next.js + Socket.io)
 prisma/         # Skema database (schema.prisma) & migrasi SQL

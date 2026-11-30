@@ -3,12 +3,14 @@
 import { LogOut } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
+import { useI18n } from "@/lib/i18n/context";
 
 interface LogoutButtonProps {
   iconOnly?: boolean;
 }
 
 export function LogoutButton({ iconOnly = false }: LogoutButtonProps) {
+  const { t } = useI18n();
   const [isLoading, setIsLoading] = useState(false);
 
   async function handleLogout() {
@@ -30,8 +32,8 @@ export function LogoutButton({ iconOnly = false }: LogoutButtonProps) {
         size="icon"
         onClick={handleLogout}
         disabled={isLoading}
-        title="Keluar"
-        aria-label="Keluar dari akun"
+        title={t("Sign out", "Keluar")}
+        aria-label={t("Sign out of account", "Keluar dari akun")}
         className="text-zinc-500 hover:text-zinc-900"
       >
         <LogOut className="h-4 w-4" />
@@ -47,7 +49,9 @@ export function LogoutButton({ iconOnly = false }: LogoutButtonProps) {
       disabled={isLoading}
     >
       <LogOut className="h-3.5 w-3.5" />
-      <span>{isLoading ? "Keluar..." : "Keluar"}</span>
+      <span>
+        {isLoading ? t("Signing out...", "Keluar...") : t("Sign out", "Keluar")}
+      </span>
     </Button>
   );
 }

@@ -13,6 +13,7 @@ import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { formatRelativeTime } from "@/lib/format";
+import { useI18n } from "@/lib/i18n/context";
 import { buildCanvasBackgroundStyle } from "@/modules/canvas/canvas.constants";
 import type { WorkspaceSummary } from "../workspaces.schema";
 import { ShareLinkButton } from "./ShareLinkButton";
@@ -34,6 +35,7 @@ export function WorkspaceCard({
   onRename,
   onRequestDelete,
 }: WorkspaceCardProps) {
+  const { locale, t } = useI18n();
   const [isRenaming, setIsRenaming] = useState(false);
   const [draftTitle, setDraftTitle] = useState(workspace.title);
   const [isBusy, setIsBusy] = useState(false);
@@ -106,19 +108,18 @@ export function WorkspaceCard({
               }`}
             >
               {isCreator
-                ? "Milik saya"
+                ? t("Owner", "Milik saya")
                 : workspace.accessRole === "viewer"
-                  ? "Hanya Lihat"
-                  : "Bersama"}
+                  ? t("View only", "Hanya Lihat")
+                  : t("Shared", "Bersama")}
             </span>
           </div>
 
           <span className="text-[11px] tabular-nums text-zinc-500">
-            {formatRelativeTime(workspace.updatedAt)}
+            {formatRelativeTime(workspace.updatedAt, locale)}
           </span>
         </div>
 
-        {/* Live Mini-Preview Thumbnail of actual canvas content */}
         {workspace.previewItems.length > 0 && (
           <svg
             viewBox="0 0 240 82"
@@ -155,7 +156,6 @@ export function WorkspaceCard({
           </svg>
         )}
 
-        {/* Minimal spatial preview accent */}
         <div className="flex items-center gap-3 text-[11px] tabular-nums text-zinc-500">
           <span className="inline-flex items-center gap-1">
             <Users className="h-3 w-3 text-zinc-400" />
@@ -163,11 +163,11 @@ export function WorkspaceCard({
           </span>
           <span className="inline-flex items-center gap-1">
             <CheckSquare className="h-3 w-3 text-zinc-400" />
-            {workspace.taskCardCount} tugas
+            {workspace.taskCardCount} {t("tasks", "tugas")}
           </span>
           <span className="inline-flex items-center gap-1">
             <FileText className="h-3 w-3 text-zinc-400" />
-            {workspace.documentCount} file
+            {workspace.documentCount} {t("files", "file")}
           </span>
         </div>
       </Link>
@@ -193,8 +193,8 @@ export function WorkspaceCard({
                 variant="primary"
                 size="icon"
                 disabled={isBusy}
-                title="Simpan nama"
-                aria-label="Simpan nama"
+                title={t("Save name", "Simpan nama")}
+                aria-label={t("Save name", "Simpan nama")}
               >
                 <Check className="h-4 w-4" />
               </Button>
@@ -206,8 +206,8 @@ export function WorkspaceCard({
                   setIsRenaming(false);
                   setDraftTitle(workspace.title);
                 }}
-                title="Batal"
-                aria-label="Batal ubah nama"
+                title={t("Cancel", "Batal")}
+                aria-label={t("Cancel rename", "Batal ubah nama")}
               >
                 <X className="h-4 w-4" />
               </Button>
@@ -226,7 +226,7 @@ export function WorkspaceCard({
             </Link>
           )}
           <p className="mt-0.5 truncate text-xs text-zinc-500">
-            Dibuat oleh {workspace.ownerName}
+            {t("Created by", "Dibuat oleh")} {workspace.ownerName}
           </p>
         </div>
 
@@ -242,10 +242,10 @@ export function WorkspaceCard({
               }
             >
               {!isCreator
-                ? "Hanya pembuat yang dapat menghapus"
+                ? t("Only owner can delete", "Hanya pembuat yang dapat menghapus")
                 : isSelected
-                  ? "Terpilih untuk dihapus"
-                  : "Klik kartu untuk memilih"}
+                  ? t("Selected for deletion", "Terpilih untuk dihapus")
+                  : t("Click card to select", "Klik kartu untuk memilih")}
             </span>
           </div>
         ) : (
@@ -266,8 +266,8 @@ export function WorkspaceCard({
                       setDraftTitle(workspace.title);
                       setIsRenaming(true);
                     }}
-                    title="Ubah nama kanvas"
-                    aria-label="Ubah nama kanvas"
+                    title={t("Rename canvas", "Ubah nama kanvas")}
+                    aria-label={t("Rename canvas", "Ubah nama kanvas")}
                     className="text-zinc-500 hover:text-zinc-900"
                   >
                     <Pencil className="h-4 w-4" />
@@ -276,20 +276,14 @@ export function WorkspaceCard({
                     variant="ghost"
                     size="icon"
                     onClick={() => onRequestDelete(workspace)}
-                    title="Hapus kanvas"
-                    aria-label="Hapus kanvas"
+                    title={t("Delete canvas", "Hapus kanvas")}
+                    aria-label={t("Delete canvas", "Hapus kanvas")}
                     className="text-zinc-500 hover:bg-red-50 hover:text-red-600"
                   >
                     <Trash2 className="h-4 w-4" />
                   </Button>
                 </>
               )}
-              <Link
-                href={`/workspace/${workspace.id}`}
-                className="inline-flex h-8 items-center rounded-lg bg-zinc-900 px-3 text-xs font-medium text-white transition-colors hover:bg-zinc-800"
-              >
-                Buka
-              </Link>
             </div>
           </div>
         )}

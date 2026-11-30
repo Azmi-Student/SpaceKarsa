@@ -9,7 +9,7 @@ import {
 import { LoginCard } from "@/modules/auth/components/LoginCard";
 
 export const metadata: Metadata = {
-  title: "Daftar",
+  title: "Sign Up",
 };
 
 interface RegisterPageProps {

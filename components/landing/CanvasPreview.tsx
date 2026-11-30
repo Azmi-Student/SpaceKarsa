@@ -1,4 +1,3 @@
-import { buildCanvasBackgroundStyle } from "@/modules/canvas/canvas.constants";
 import {
   Check,
   Columns3,
@@ -11,6 +10,8 @@ import {
   Upload,
   Wand2,
 } from "lucide-react";
+import { createTranslator, type Locale } from "@/lib/i18n/types";
+import { buildCanvasBackgroundStyle } from "@/modules/canvas/canvas.constants";
 
 const TOOLBAR_ICONS = [
   { label: "Select", icon: MousePointer2, active: false },
@@ -21,23 +22,31 @@ const TOOLBAR_ICONS = [
   { label: "Upload PDF", icon: Upload, active: false },
 ];
 
-export function CanvasPreview() {
+export function CanvasPreview({ locale = "en" }: { locale?: Locale }) {
+  const t = createTranslator(locale);
+
   return (
     <div
-      aria-label="Pratinjau antarmuka SpaceKarsa Infinite Study Canvas"
+      aria-label={t(
+        "SpaceKarsa Infinite Study Canvas preview",
+        "Pratinjau antarmuka SpaceKarsa Infinite Study Canvas",
+      )}
       className="overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-[0_20px_50px_-24px_rgba(24,24,27,0.16)]"
     >
       {/* Window Header Bar */}
       <div className="flex items-center justify-between border-b border-zinc-200/80 bg-white px-4 py-2.5">
         <span className="truncate text-xs font-semibold text-zinc-800">
-          Tugas Besar Basis Data — Kelompok 3
+          {t(
+            "Database Systems Final Project — Group 3",
+            "Tugas Besar Basis Data — Kelompok 3",
+          )}
         </span>
 
         <div className="flex items-center gap-2">
           <div className="hidden items-center rounded-md border border-zinc-200 bg-zinc-50 p-0.5 text-[11px] font-medium md:flex">
             <span className="inline-flex items-center gap-1 rounded bg-white px-2 py-0.5 text-zinc-900 shadow-2xs">
               <LayoutGrid className="h-3 w-3" />
-              <span>Kanvas</span>
+              <span>{t("Canvas", "Kanvas")}</span>
             </span>
             <span className="inline-flex items-center gap-1 px-2 py-0.5 text-zinc-500">
               <Columns3 className="h-3 w-3" />
@@ -56,7 +65,7 @@ export function CanvasPreview() {
             </span>
           </div>
           <span className="rounded-md bg-indigo-600 px-2.5 py-1 text-[11px] font-medium text-white">
-            Bagikan
+            {t("Share", "Bagikan")}
           </span>
         </div>
       </div>
@@ -77,9 +86,7 @@ export function CanvasPreview() {
               <span
                 key={tool.label}
                 className={`flex h-8 w-8 items-center justify-center rounded-lg ${
-                  tool.active
-                    ? "bg-indigo-600 text-white"
-                    : "text-zinc-500"
+                  tool.active ? "bg-indigo-600 text-white" : "text-zinc-500"
                 }`}
               >
                 <Icon className="h-4 w-4" />
@@ -92,38 +99,47 @@ export function CanvasPreview() {
         <div className="relative mx-auto flex max-w-4xl flex-col gap-5 sm:pl-14 lg:flex-row lg:items-center lg:justify-between lg:gap-4">
           {/* Left Column: Dropped PDF Source + Freehand Sketch + Actionable Task Card */}
           <div className="flex w-full flex-col gap-3.5 lg:w-[340px]">
-            {/* Dropped PDF Material Chip (CORE-03) */}
             <div className="inline-flex w-fit items-center gap-2.5 self-start rounded-xl border border-zinc-200 bg-white px-3 py-2 shadow-2xs">
               <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-zinc-100 text-zinc-700">
                 <FileText className="h-3.5 w-3.5" />
               </span>
               <div className="min-w-0 text-left">
                 <p className="truncate text-xs font-medium text-zinc-900">
-                  Slide_05_Normalisasi_DB.pdf
+                  {t(
+                    "Lecture_05_DB_Normalization.pdf",
+                    "Slide_05_Normalisasi_DB.pdf",
+                  )}
                 </p>
                 <p className="text-[10px] tabular-nums text-zinc-500">
-                  24 halaman · Terindeks di workspace
+                  {t(
+                    "24 pages · Indexed in workspace",
+                    "24 halaman · Terindeks di workspace",
+                  )}
                 </p>
               </div>
             </div>
 
-            {/* Actionable Task Card (CORE-05) */}
             <div className="relative z-10 rounded-xl border border-zinc-200 bg-white p-4 text-left shadow-xs">
               <div className="flex items-center justify-between gap-2">
                 <span className="rounded-md bg-indigo-50 px-2 py-0.5 text-[11px] font-medium text-indigo-700">
-                  Basis Data
+                  {t("Databases", "Basis Data")}
                 </span>
                 <span className="text-[11px] font-medium tabular-nums text-amber-700">
-                  Besok · 23:59
+                  {t("Tomorrow · 23:59", "Besok · 23:59")}
                 </span>
               </div>
 
               <h3 className="mt-2.5 text-sm font-semibold text-zinc-900">
-                Normalisasi Skema 3NF & ERD
+                {t("3NF Schema Normalization & ERD", "Normalisasi Skema 3NF & ERD")}
               </h3>
               <p className="mt-0.5 flex items-center gap-1 text-[11px] text-zinc-500">
                 <Wand2 className="h-3 w-3 text-indigo-500" />
-                <span>Disusun Karsa AI dari slide materi PDF</span>
+                <span>
+                  {t(
+                    "Generated by Karsa AI from lecture PDF",
+                    "Disusun Karsa AI dari slide materi PDF",
+                  )}
+                </span>
               </p>
 
               <ul className="mt-3.5 space-y-2 border-t border-zinc-100 pt-3 text-xs">
@@ -131,19 +147,33 @@ export function CanvasPreview() {
                   <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded bg-emerald-600 text-white">
                     <Check className="h-3 w-3" />
                   </span>
-                  <span>Identifikasi entitas & atribut kunci</span>
+                  <span>
+                    {t(
+                      "Identify core entities & primary keys",
+                      "Identifikasi entitas & atribut kunci",
+                    )}
+                  </span>
                 </li>
                 <li className="flex items-center gap-2 text-zinc-700">
                   <span className="h-4 w-4 shrink-0 rounded border border-zinc-300 bg-white" />
-                  <span>Urai ketergantungan fungsional (2NF)</span>
+                  <span>
+                    {t(
+                      "Resolve functional dependencies (2NF)",
+                      "Urai ketergantungan fungsional (2NF)",
+                    )}
+                  </span>
                 </li>
                 <li className="flex items-center gap-2 text-zinc-700">
                   <span className="h-4 w-4 shrink-0 rounded border border-zinc-300 bg-white" />
-                  <span>Hilangkan ketergantungan transitif (3NF)</span>
+                  <span>
+                    {t(
+                      "Eliminate transitive dependencies (3NF)",
+                      "Hilangkan ketergantungan transitif (3NF)",
+                    )}
+                  </span>
                 </li>
               </ul>
 
-              {/* Subtle Freehand Ink Annotation + Collaborator Cursor (CORE-02 & CORE-07) */}
               <div
                 aria-hidden="true"
                 className="pointer-events-none absolute -bottom-7 left-5 hidden items-center gap-1.5 sm:flex"
@@ -183,7 +213,7 @@ export function CanvasPreview() {
             </div>
           </div>
 
-          {/* Center Auto-Connector SVG (CORE-06) */}
+          {/* Center Connector SVG */}
           <div
             aria-hidden="true"
             className="hidden flex-1 items-center justify-center lg:flex"
@@ -211,35 +241,39 @@ export function CanvasPreview() {
 
           {/* Right Column: Auto-Resource Reference Card + Sticky Note */}
           <div className="flex w-full flex-col gap-4 lg:w-[320px]">
-            {/* Auto-Resource Placement Card (CORE-06) */}
             <div className="rounded-xl border border-indigo-200/80 bg-white p-4 text-left shadow-xs">
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-indigo-700">
                   <FileText className="h-3.5 w-3.5" />
-                  <span>Referensi Otomatis</span>
+                  <span>{t("Linked Reference", "Referensi Otomatis")}</span>
                 </span>
                 <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-zinc-600">
-                  Hal. 14
+                  {t("p. 14", "Hal. 14")}
                 </span>
               </div>
               <p className="mt-2 truncate text-xs font-semibold text-zinc-900">
-                Slide_05_Normalisasi_DB.pdf
+                {t(
+                  "Lecture_05_DB_Normalization.pdf",
+                  "Slide_05_Normalisasi_DB.pdf",
+                )}
               </p>
               <p className="mt-1 text-xs leading-relaxed text-zinc-600">
-                “Suatu relasi berada pada bentuk normal ketiga (3NF) jika sudah
-                memenuhi 2NF dan tidak ada atribut non-kunci yang bergantung
-                transitif pada primary key.”
+                {t(
+                  "“A relation is in Third Normal Form (3NF) if it is in 2NF and no non-prime attribute is transitively dependent on the primary key.”",
+                  "“Suatu relasi berada pada bentuk normal ketiga (3NF) jika sudah memenuhi 2NF dan tidak ada atribut non-kunci yang bergantung transitif pada primary key.”",
+                )}
               </p>
             </div>
 
-            {/* Pastel Sticky Note + Live Cursor (CORE-02 & CORE-07) */}
             <div className="relative rounded-xl border border-amber-200/90 bg-amber-50/90 p-3.5 text-left">
               <p className="text-xs font-medium text-amber-950">
-                Catatan Diskusi
+                {t("Discussion Note", "Catatan Diskusi")}
               </p>
               <p className="mt-1 text-xs leading-relaxed text-amber-900/80">
-                Bintang pegang tabel Transaksi, Romi cek relasi Mahasiswa–KRS
-                sebelum jam 8 malam.
+                {t(
+                  "Bintang handles the Transactions table, Romi reviews Student–Enrollment keys before 8 PM.",
+                  "Bintang pegang tabel Transaksi, Romi cek relasi Mahasiswa–KRS sebelum jam 8 malam.",
+                )}
               </p>
 
               <div
@@ -261,7 +295,6 @@ export function CanvasPreview() {
           </div>
         </div>
 
-        {/* Bottom-Right Zoom Indicator */}
         <div
           aria-hidden="true"
           className="absolute right-4 bottom-3.5 hidden items-center gap-2 rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-[11px] font-medium tabular-nums text-zinc-500 sm:flex"
